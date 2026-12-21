@@ -26,7 +26,11 @@ async function request(path, options = {}) {
     let message = `Pedido falhou (${response.status})`;
     try {
       const body = await response.json();
-      message = body.message || body.error || message;
+      message =
+        body.message ||
+        body.error ||
+        (Array.isArray(body.errors) ? body.errors.join(", ") : body.errors) ||
+        (typeof body === "string" ? body : message);
     } catch {
       /* API may return an empty error body */
     }
@@ -57,6 +61,15 @@ export const api = {
     request("/auth/register", {
       method: "POST",
       body: JSON.stringify(details),
+    }),
+  verifyEmail: (token) =>
+    request(`/auth/verify-email?token=${encodeURIComponent(token)}`, {
+      method: "POST",
+    }),
+  resendVerification: (email) =>
+    request("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
     }),
   manager: () => request("/manager"),
   updateManager: (manager) =>
