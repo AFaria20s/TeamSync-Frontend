@@ -1,9 +1,11 @@
 const API_URL = import.meta.env.VITE_API_URL + "/api";
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, { status, path, timestamp } = {}) {
     super(message);
     this.status = status;
+    this.path = path;
+    this.timestamp = timestamp;
   }
 }
 
@@ -24,13 +26,21 @@ async function request(path, options = {}) {
   }
   if (!response.ok) {
     let message = `Pedido falhou (${response.status})`;
+    let path;
+    let timestamp;
     try {
       const body = await response.json();
       message = body.message || body.error || body.errors?.[0] || message;
+      path = body.path;
+      timestamp = body.timestamp;
     } catch {
       /* API may return an empty error body */
     }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, {
+      status: response.status,
+      path,
+      timestamp,
+    });
   }
   if (response.status === 204) return null;
   // Some Spring endpoints return 200/201 with an empty body. Do not turn a
@@ -42,7 +52,7 @@ async function request(path, options = {}) {
   } catch {
     throw new ApiError(
       "O backend devolveu uma resposta inválida.",
-      response.status,
+      { status: response.status },
     );
   }
 }
