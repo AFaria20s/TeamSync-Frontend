@@ -1680,3 +1680,21 @@ footer a {
     text-align: left;
   }
 }
+
+.auth-message {
+  padding: 12px 14px;
+  border: 1px solid #d6e0ff;
+  border-radius: 8px;
+  color: #2347b8;
+  background: #f3f6ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.auth-link-button {
+  padding: 0;
+  border: 0;
+  color: #3059e7;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
