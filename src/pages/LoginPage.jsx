@@ -5,17 +5,21 @@ import Alert from "../components/ui/Alert";
 import LanguageSelector from "../components/ui/LanguageSelector";
 import { useLanguage } from "../context/LanguageContext";
 import SiteFooter from "../components/layout/SiteFooter";
+import { api } from "../services/api";
 
 export default function LoginPage() {
   const { token, signIn } = useAuth();
   const { t } = useLanguage();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [email, setEmail] = useState("");
+  const [notice, setNotice] = useState("");
   if (token) return <Navigate to="/dashboard" replace />;
   async function submit(event) {
     event.preventDefault();
     setLoading(true);
     setError("");
+    setNotice("");
     const form = new FormData(event.currentTarget);
     try {
       await signIn({
@@ -53,12 +57,15 @@ export default function LoginPage() {
             <h2>{t("login.heading")}</h2>
             <p>{t("login.subheading")}</p>
             <Alert message={error} />
+            {notice && <p className="auth-message">{notice}</p>}
             <label>
               {t("login.email")}
               <input
                 name="email"
                 type="email"
                 required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
                 placeholder="name@team.com"
               />
             </label>
@@ -74,6 +81,17 @@ export default function LoginPage() {
             <button className="primary-button login-button" disabled={loading}>
               {loading ? t("login.validating") : t("login.submit")}
             </button>
+            <p className="auth-switch">
+              <button type="button" className="auth-link-button" onClick={async () => {
+                setError("");
+                try {
+                  const result = await api.resendVerification(email);
+                  setNotice(result.message);
+                } catch (reason) {
+                  setError(reason.message || "Could not resend the verification email.");
+                }
+              }}>Resend verification email</button>
+            </p>
             <p className="auth-switch">
               {t("login.noAccount")}{" "}
               <Link to="/register">{t("login.register")}</Link>

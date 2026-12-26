@@ -5,12 +5,15 @@ import Alert from "../components/ui/Alert";
 import LanguageSelector from "../components/ui/LanguageSelector";
 import { useLanguage } from "../context/LanguageContext";
 import SiteFooter from "../components/layout/SiteFooter";
+import { api } from "../services/api";
 
 export default function RegisterPage() {
   const { token, signUp } = useAuth();
   const { t } = useLanguage();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState("");
+  const [message, setMessage] = useState("");
 
   if (token) return <Navigate to="/dashboard" replace />;
 
@@ -18,18 +21,32 @@ export default function RegisterPage() {
     event.preventDefault();
     setLoading(true);
     setError("");
+    setMessage("");
     const form = new FormData(event.currentTarget);
     try {
-      await signUp({
+      const email = form.get("email");
+      const result = await signUp({
         managerName: form.get("managerName"),
-        email: form.get("email"),
+        email,
         password: form.get("password"),
         teamName: form.get("teamName"),
       });
+      setRegisteredEmail(email);
+      setMessage(result.message || "Check your email for a verification link.");
     } catch (reason) {
       setError(reason.message || t("register.error"));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function resend() {
+    setError("");
+    try {
+      const result = await api.resendVerification(registeredEmail);
+      setMessage(result.message);
+    } catch (reason) {
+      setError(reason.message || "Could not resend the verification email.");
     }
   }
 
@@ -58,6 +75,15 @@ export default function RegisterPage() {
             <h2>{t("register.heading")}</h2>
             <p>{t("register.subheading")}</p>
             <Alert message={error} />
+            {message && <p className="auth-message">{message}</p>}
+            {registeredEmail ? (
+              <>
+                <button type="button" className="primary-button login-button" onClick={resend}>
+                  Resend verification email
+                </button>
+                <p className="auth-switch"><Link to="/login">Return to sign in</Link></p>
+              </>
+            ) : <>
             <label>
               {t("register.managerName")}
               <input
@@ -103,6 +129,7 @@ export default function RegisterPage() {
               {t("register.hasAccount")}{" "}
               <Link to="/login">{t("register.signIn")}</Link>
             </p>
+            </>}
           </form>
         </div>
       </div>
