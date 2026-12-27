@@ -1,11 +1,11 @@
 import { useLanguage } from "../../context/LanguageContext";
 
 export default function LanguageSelector({ compact = false }) {
-  const { language, changeLanguage, languages } = useLanguage();
+  const { language, changeLanguage, languages, t } = useLanguage();
   return (
     <label
       className={compact ? "language-selector compact" : "language-selector"}
-      aria-label="Language"
+      aria-label={t("common.language")}
     >
       <span>文</span>
       <select

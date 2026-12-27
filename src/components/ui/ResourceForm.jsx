@@ -5,7 +5,7 @@ import { useLanguage } from "../../context/LanguageContext";
 export default function ResourceForm({
   fields,
   initial = {},
-  submitLabel = "Guardar",
+  submitLabel,
   onSubmit,
   onClose,
 }) {
@@ -18,6 +18,7 @@ export default function ResourceForm({
     country: "",
   });
   const { t } = useLanguage();
+  const resolvedSubmitLabel = submitLabel || t("common.save");
   function change(event) {
     setValues({ ...values, [event.target.name]: event.target.value });
   }
@@ -39,7 +40,7 @@ export default function ResourceForm({
         <button type="button" className="modal-close" onClick={onClose}>
           ×
         </button>
-        <h2>{submitLabel}</h2>
+        <h2>{resolvedSubmitLabel}</h2>
         <div className="form-grid">
           {fields.map((field) => (
             <label
@@ -127,7 +128,7 @@ export default function ResourceForm({
           </div>
         )}
         <button className="primary-button modal-submit" type="submit">
-          {submitLabel} <Icon name="arrow" size={15} />
+          {resolvedSubmitLabel} <Icon name="arrow" size={15} />
         </button>
       </form>
     </div>

@@ -123,7 +123,6 @@ const defaults = {
 
 export default function ResourcePage({
   resource,
-  title,
   singular,
   fields = defaults[resource],
   embedded = false,
@@ -179,7 +178,6 @@ export default function ResourcePage({
       .catch((reason) =>
         setError(
           t("resource.backendError", {
-            message: reason.message,
             status: reason.status ? ` (HTTP ${reason.status})` : "",
           }),
         ),
@@ -200,7 +198,6 @@ export default function ResourcePage({
     } catch (reason) {
       setError(
         t("resource.backendError", {
-          message: reason.message,
           status: reason.status ? ` (HTTP ${reason.status})` : "",
         }),
       );
@@ -217,7 +214,6 @@ export default function ResourcePage({
     } catch (reason) {
       setError(
         t("resource.backendError", {
-          message: reason.message,
           status: reason.status ? ` (HTTP ${reason.status})` : "",
         }),
       );

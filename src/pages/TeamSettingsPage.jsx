@@ -30,9 +30,9 @@ export default function TeamSettingsPage() {
         setAddresses(currentAddresses);
       })
       .catch((reason) =>
-        setError(
-          `Erro do backend: ${reason.message}${reason.status ? ` (HTTP ${reason.status})` : ""}`,
-        ),
+        setError(t("resource.backendError", {
+          status: reason.status ? ` (HTTP ${reason.status})` : "",
+        })),
       );
   }, []);
   if (!team || !manager)
@@ -63,9 +63,9 @@ export default function TeamSettingsPage() {
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (reason) {
-      setError(
-        `Erro do backend: ${reason.message}${reason.status ? ` (HTTP ${reason.status})` : ""}`,
-      );
+      setError(t("resource.backendError", {
+        status: reason.status ? ` (HTTP ${reason.status})` : "",
+      }));
     } finally {
       setPictureBusy(false);
     }
@@ -79,9 +79,9 @@ export default function TeamSettingsPage() {
       updateAuthManager(updatedManager);
       setError("");
     } catch (reason) {
-      setError(
-        `Erro do backend: ${reason.message}${reason.status ? ` (HTTP ${reason.status})` : ""}`,
-      );
+      setError(t("resource.backendError", {
+        status: reason.status ? ` (HTTP ${reason.status})` : "",
+      }));
     } finally {
       setPictureBusy(false);
     }
@@ -115,9 +115,9 @@ export default function TeamSettingsPage() {
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (reason) {
-      setError(
-        `Erro do backend: ${reason.message}${reason.status ? ` (HTTP ${reason.status})` : ""}`,
-      );
+      setError(t("resource.backendError", {
+        status: reason.status ? ` (HTTP ${reason.status})` : "",
+      }));
     }
   }
   return (
@@ -200,7 +200,10 @@ export default function TeamSettingsPage() {
         <div className="profile-picture-settings">
           <div className="profile-picture-preview">
             {manager.profilePicUrl ? (
-              <img src={manager.profilePicUrl} alt={manager.name || "Manager"} />
+              <img
+                src={manager.profilePicUrl}
+                alt={manager.name || t("settings.manager")}
+              />
             ) : (
               manager.name?.slice(0, 2).toUpperCase() || "TM"
             )}
