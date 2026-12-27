@@ -25,7 +25,11 @@ export default function DashboardPage() {
       .then(([athletes, competitions, sponsors]) =>
         setData({ athletes, competitions, sponsors }),
       )
-      .catch((reason) => setError(reason.message))
+      .catch((reason) =>
+        setError(t("resource.backendError", {
+          status: reason.status ? ` (HTTP ${reason.status})` : "",
+        })),
+      )
       .finally(() => setLoading(false));
   }, []);
   const today = new Date();

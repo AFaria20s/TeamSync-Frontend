@@ -33,7 +33,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="staff"
-              title="Equipa técnica"
               singular="membro"
             />
           }
@@ -43,7 +42,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="sponsors"
-              title="Sponsors"
               singular="sponsor"
             />
           }
@@ -53,7 +51,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="disciplines"
-              title="Disciplines"
               singular="discipline"
             />
           }
@@ -63,7 +60,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="staffroles"
-              title="Staff roles"
               singular="role"
             />
           }
@@ -73,7 +69,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="addresses"
-              title="Addresses"
               singular="address"
             />
           }

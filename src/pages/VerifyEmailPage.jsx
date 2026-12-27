@@ -3,24 +3,26 @@ import { Link, useSearchParams } from "react-router-dom";
 import LanguageSelector from "../components/ui/LanguageSelector";
 import SiteFooter from "../components/layout/SiteFooter";
 import { api } from "../services/api";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function VerifyEmailPage() {
   const [params] = useSearchParams();
-  const [status, setStatus] = useState("Verifying your email…");
+  const { t } = useLanguage();
+  const [statusKey, setStatusKey] = useState("auth.verifyingEmail");
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const token = params.get("token");
     if (!token) {
       setFailed(true);
-      setStatus("This verification link is missing its token.");
+      setStatusKey("auth.verificationMissingToken");
       return;
     }
     api.verifyEmail(token)
-      .then((result) => setStatus(result.message || "Email verified. You can now sign in."))
-      .catch((error) => {
+      .then(() => setStatusKey("auth.verificationSuccess"))
+      .catch(() => {
         setFailed(true);
-        setStatus(error.message || "This verification link is invalid or expired.");
+        setStatusKey("auth.verificationInvalid");
       });
   }, [params]);
 
@@ -28,15 +30,21 @@ export default function VerifyEmailPage() {
     <div className="login-shell">
       <div className="login-visual">
         <div className="brand"><img src="/logo_teamsync.png" alt="TeamSync" /><span>Team<span>Sync</span></span></div>
-        <div className="visual-content"><span className="eyebrow light">ACCOUNT SECURITY</span><h1>Verify your<br /><em>email.</em></h1><p>One quick step to open your TeamSync workspace.</p></div>
+        <div className="visual-content"><span className="eyebrow light">{t("auth.securityEyebrow")}</span><h1 dangerouslySetInnerHTML={{ __html: t("auth.verifyTitle") }} /><p>{t("auth.verifyDescription")}</p></div>
       </div>
       <div className="login-form-area">
         <div className="login-language"><LanguageSelector /></div>
         <div className="login-form">
-          <span className="eyebrow">EMAIL VERIFICATION</span>
-          <h2>{failed ? "Verification link issue" : "Check complete"}</h2>
-          <p className="auth-message">{status}</p>
-          <p className="auth-switch"><Link to="/login">Continue to sign in</Link></p>
+          <span className="eyebrow">{t("auth.emailVerification")}</span>
+          <h2>
+            {failed
+              ? t("auth.verificationIssue")
+              : statusKey === "auth.verifyingEmail"
+                ? t("auth.verificationChecking")
+                : t("auth.verificationComplete")}
+          </h2>
+          <p className="auth-message">{t(statusKey)}</p>
+          <p className="auth-switch"><Link to="/login">{t("auth.continueSignIn")}</Link></p>
         </div>
       </div>
     </div>

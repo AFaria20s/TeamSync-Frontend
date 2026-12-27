@@ -33,9 +33,9 @@ export default function CompetitionsPage() {
       .list("competitions")
       .then(setEvents)
       .catch((reason) =>
-        setError(
-          `Erro do backend: ${reason.message}${reason.status ? ` (HTTP ${reason.status})` : ""}`,
-        ),
+        setError(t("resource.backendError", {
+          status: reason.status ? ` (HTTP ${reason.status})` : "",
+        })),
       );
   }, []);
   const grouped = useMemo(
