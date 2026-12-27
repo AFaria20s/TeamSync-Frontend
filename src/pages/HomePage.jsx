@@ -4,7 +4,11 @@ import SiteFooter from "../components/layout/SiteFooter";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function HomePage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const sampleRaceDate = new Intl.DateTimeFormat(language, {
+    day: "numeric",
+    month: "short",
+  }).format(new Date(2026, 8, 24));
   return (
     <div className="marketing-shell">
       <header className="marketing-header">
@@ -104,7 +108,7 @@ export default function HomePage() {
               <span>✓</span>
               <div>
                 <b>{t("home.nextRace")}</b>
-                <small>Porto · 24 Sep</small>
+                <small>Porto · {sampleRaceDate}</small>
               </div>
             </div>
           </div>

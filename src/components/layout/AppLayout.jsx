@@ -9,6 +9,7 @@ const links = [
   ["/dashboard", "nav.overview", "grid"],
   ["/athletes", "nav.athletes", "users"],
   ["/competitions", "nav.competitions", "calendar"],
+  ["/groups", "nav.groups", "users"],
   ["/staff", "nav.staff", "briefcase"],
   ["/sponsors", "nav.sponsors", "star"],
   ["/disciplines", "nav.disciplines", "grid"],
@@ -34,7 +35,7 @@ export default function AppLayout() {
             {team?.acronym?.[0] || team?.name?.[0] || "T"}
           </div>
           <div>
-            <strong>{team?.name || "A minha equipa"}</strong>
+            <strong>{team?.name || t("nav.team")}</strong>
             <small>{team?.acronym || "TeamSync"}</small>
           </div>
         </div>

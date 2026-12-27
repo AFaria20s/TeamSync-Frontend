@@ -3,7 +3,6 @@ export default function AthletesPage() {
   return (
     <ResourcePage
       resource="athletes"
-      title="Atletas"
       singular="athlete"
       fields={[
         { name: "name", label: "fields.fullName" },

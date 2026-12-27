@@ -27,7 +27,9 @@ export default function LoginPage() {
         password: form.get("password"),
       });
     } catch (reason) {
-      setError(reason.message || "Não foi possível iniciar sessão.");
+      setError(
+        reason.status === 401 ? t("login.invalidCredentials") : t("login.error"),
+      );
     } finally {
       setLoading(false);
     }
@@ -85,12 +87,12 @@ export default function LoginPage() {
               <button type="button" className="auth-link-button" onClick={async () => {
                 setError("");
                 try {
-                  const result = await api.resendVerification(email);
-                  setNotice(result.message);
+                  await api.resendVerification(email);
+                  setNotice(t("auth.verificationSent"));
                 } catch (reason) {
-                  setError(reason.message || "Could not resend the verification email.");
+                  setError(t("auth.resendError"));
                 }
-              }}>Resend verification email</button>
+              }}>{t("auth.resendVerification")}</button>
             </p>
             <p className="auth-switch">
               {t("login.noAccount")}{" "}

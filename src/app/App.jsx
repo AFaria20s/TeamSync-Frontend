@@ -7,6 +7,7 @@ import VerifyEmailPage from "../pages/VerifyEmailPage";
 import DashboardPage from "../pages/DashboardPage";
 import AthletesPage from "../pages/AthletesPage";
 import CompetitionsPage from "../pages/CompetitionsPage";
+import GroupsPage from "../pages/GroupsPage";
 import ResourcePage from "../pages/ResourcePage";
 import TeamSettingsPage from "../pages/TeamSettingsPage";
 import HomePage from "../pages/HomePage";
@@ -28,12 +29,12 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/athletes" element={<AthletesPage />} />
         <Route path="/competitions" element={<CompetitionsPage />} />
+        <Route path="/groups" element={<GroupsPage />} />
         <Route
           path="/staff"
           element={
             <ResourcePage
               resource="staff"
-              title="Equipa técnica"
               singular="membro"
             />
           }
@@ -43,7 +44,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="sponsors"
-              title="Sponsors"
               singular="sponsor"
             />
           }
@@ -53,7 +53,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="disciplines"
-              title="Disciplines"
               singular="discipline"
             />
           }
@@ -63,7 +62,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="staffroles"
-              title="Staff roles"
               singular="role"
             />
           }
@@ -73,7 +71,6 @@ export default function App() {
           element={
             <ResourcePage
               resource="addresses"
-              title="Addresses"
               singular="address"
             />
           }

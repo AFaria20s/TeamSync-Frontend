@@ -25,16 +25,16 @@ export default function RegisterPage() {
     const form = new FormData(event.currentTarget);
     try {
       const email = form.get("email");
-      const result = await signUp({
+      await signUp({
         managerName: form.get("managerName"),
         email,
         password: form.get("password"),
         teamName: form.get("teamName"),
       });
       setRegisteredEmail(email);
-      setMessage(result.message || "Check your email for a verification link.");
+      setMessage(t("auth.verificationSent"));
     } catch (reason) {
-      setError(reason.message || t("register.error"));
+      setError(t("register.error"));
     } finally {
       setLoading(false);
     }
@@ -43,10 +43,10 @@ export default function RegisterPage() {
   async function resend() {
     setError("");
     try {
-      const result = await api.resendVerification(registeredEmail);
-      setMessage(result.message);
+      await api.resendVerification(registeredEmail);
+      setMessage(t("auth.verificationSent"));
     } catch (reason) {
-      setError(reason.message || "Could not resend the verification email.");
+      setError(t("auth.resendError"));
     }
   }
 
@@ -79,9 +79,9 @@ export default function RegisterPage() {
             {registeredEmail ? (
               <>
                 <button type="button" className="primary-button login-button" onClick={resend}>
-                  Resend verification email
+                  {t("auth.resendVerification")}
                 </button>
-                <p className="auth-switch"><Link to="/login">Return to sign in</Link></p>
+                <p className="auth-switch"><Link to="/login">{t("auth.returnToSignIn")}</Link></p>
               </>
             ) : <>
             <label>
