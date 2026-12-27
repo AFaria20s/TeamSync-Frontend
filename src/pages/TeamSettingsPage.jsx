@@ -101,7 +101,6 @@ export default function TeamSettingsPage() {
         api.updateManager({
           name: manager.name,
           birthDay: manager.birthDay,
-          email: manager.email,
           password: manager.password,
           phone: manager.phone,
           addressId,
@@ -259,9 +258,7 @@ export default function TeamSettingsPage() {
             <input
               type="email"
               value={manager.email || ""}
-              onChange={(event) =>
-                setManager({ ...manager, email: event.target.value })
-              }
+              readOnly
               required
             />
           </label>

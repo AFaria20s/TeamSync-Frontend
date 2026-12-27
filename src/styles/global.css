@@ -585,7 +585,8 @@ button {
   background: var(--soft);
 }
 .calendar-card {
-  max-width: 900px;
+  width: 100%;
+  max-width: none;
 }
 .calendar-title {
   display: flex;
@@ -620,8 +621,23 @@ button {
 .calendar-weekdays,
 .calendar-grid {
   display: grid;
+  min-width: 0;
   grid-template-columns: repeat(7, 1fr);
   gap: 8px;
+}
+.calendar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.calendar-layout.has-selection {
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 280px);
+}
+.calendar-month {
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
 }
 .calendar-weekdays {
   margin-bottom: 8px;
@@ -630,6 +646,7 @@ button {
   text-align: center;
 }
 .calendar-day {
+  min-width: 0;
   min-height: 78px;
   padding: 8px;
   border: 1px solid #f0f1f3;
@@ -675,9 +692,11 @@ button {
   white-space: nowrap;
 }
 .calendar-selection {
-  margin-top: 22px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
+  min-width: 0;
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
 }
 .calendar-selection-heading {
   display: flex;
@@ -1053,6 +1072,16 @@ footer a {
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+  .calendar-layout.has-selection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .calendar-selection {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 16px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
   }
 }
 @media (max-width: 650px) {

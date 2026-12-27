@@ -161,78 +161,84 @@ export default function CompetitionsPage() {
             ›
           </button>
         </div>
-        <div className="calendar-weekdays">
-          {weekdays.map((day) => (
-            <span key={day}>{day}</span>
-          ))}
-        </div>
-        <div className="calendar-grid">
-          {Array.from({ length: firstDay + days }, (_, index) => {
-            const day = index - firstDay + 1;
-            const date =
-              day > 0
-                ? `${year}-${String(monthNumber + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-                : null;
-            const dayEvents = date ? grouped[date] || [] : [];
-            return (
-              <button
-                type="button"
-                className={`calendar-day${dayEvents.length ? " has-events" : ""}${date === selectedDate ? " selected" : ""}${date === todayKey ? " today" : ""}`}
-                key={index}
-                disabled={!date}
-                onClick={() => date && setSelectedDate(date)}
-              >
-                {day > 0 && (
-                  <>
-                    <b>{day}</b>
-                    {dayEvents.map((event) => (
-                      <span title={event.name} key={event.id}>
-                        {event.name}
-                      </span>
-                    ))}
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        {selectedDate && (
-          <div className="calendar-selection">
-            <div className="calendar-selection-heading">
-              <div>
-                <span className="eyebrow">{t("calendar.selectedDay")}</span>
-                <h3>
-                  {new Intl.DateTimeFormat(language, {
-                    dateStyle: "full",
-                  }).format(new Date(`${selectedDate}T12:00:00`))}
-                </h3>
-              </div>
-              <button
-                className="text-button"
-                onClick={() => setSelectedDate(null)}
-              >
-                {t("common.cancel")}
-              </button>
-            </div>
-            {selectedEvents.length ? (
-              selectedEvents.map((event) => (
-                <div className="calendar-event-row" key={event.id}>
-                  <div className="date-block">
-                    <strong>{event.competitionDate?.slice(-2) || "—"}</strong>
-                  </div>
-                  <div>
-                    <strong>{event.name}</strong>
-                    <small>
-                      {event.location || t("dashboard.locationUnknown")}
-                    </small>
-                  </div>
+        <div
+          className={`calendar-layout${selectedDate ? " has-selection" : ""}`}
+        >
+          {selectedDate && (
+            <aside className="calendar-selection">
+              <div className="calendar-selection-heading">
+                <div>
+                  <span className="eyebrow">{t("calendar.selectedDay")}</span>
+                  <h3>
+                    {new Intl.DateTimeFormat(language, {
+                      dateStyle: "full",
+                    }).format(new Date(`${selectedDate}T12:00:00`))}
+                  </h3>
                 </div>
-              ))
-            ) : (
-              <div className="empty-state">{t("calendar.noEvents")}</div>
-            )}
+                <button
+                  className="text-button"
+                  onClick={() => setSelectedDate(null)}
+                >
+                  {t("common.cancel")}
+                </button>
+              </div>
+              {selectedEvents.length ? (
+                selectedEvents.map((event) => (
+                  <div className="calendar-event-row" key={event.id}>
+                    <div className="date-block">
+                      <strong>{event.competitionDate?.slice(-2) || "—"}</strong>
+                    </div>
+                    <div>
+                      <strong>{event.name}</strong>
+                      <small>
+                        {event.location || t("dashboard.locationUnknown")}
+                      </small>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="empty-state">{t("calendar.noEvents")}</div>
+              )}
+            </aside>
+          )}
+          <div className="calendar-month">
+            <div className="calendar-weekdays">
+              {weekdays.map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
+            <div className="calendar-grid">
+              {Array.from({ length: firstDay + days }, (_, index) => {
+                const day = index - firstDay + 1;
+                const date =
+                  day > 0
+                    ? `${year}-${String(monthNumber + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+                    : null;
+                const dayEvents = date ? grouped[date] || [] : [];
+                return (
+                  <button
+                    type="button"
+                    className={`calendar-day${dayEvents.length ? " has-events" : ""}${date === selectedDate ? " selected" : ""}${date === todayKey ? " today" : ""}`}
+                    key={index}
+                    disabled={!date}
+                    onClick={() => date && setSelectedDate(date)}
+                  >
+                    {day > 0 && (
+                      <>
+                        <b>{day}</b>
+                        {dayEvents.map((event) => (
+                          <span title={event.name} key={event.id}>
+                            {event.name}
+                          </span>
+                        ))}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
+        </div>
       </section>
     </div>
   );
