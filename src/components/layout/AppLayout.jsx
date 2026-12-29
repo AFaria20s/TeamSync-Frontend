@@ -9,6 +9,7 @@ const links = [
   ["/dashboard", "nav.overview", "grid"],
   ["/athletes", "nav.athletes", "users"],
   ["/competitions", "nav.competitions", "calendar"],
+  ["/groups", "nav.groups", "users"],
   ["/staff", "nav.staff", "briefcase"],
   ["/sponsors", "nav.sponsors", "star"],
   ["/disciplines", "nav.disciplines", "grid"],

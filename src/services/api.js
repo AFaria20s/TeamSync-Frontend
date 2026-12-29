@@ -93,6 +93,12 @@ export const api = {
   team: () => request("/team"),
   updateTeam: (team) =>
     request("/team/update", { method: "PUT", body: JSON.stringify(team) }),
+  groups: {
+    list: () => request("/groups"),
+    create: (group) => request("/groups", { method: "POST", body: JSON.stringify(group) }),
+    update: (id, group) => request(`/groups/${id}`, { method: "PUT", body: JSON.stringify(group) }),
+    remove: (id) => request(`/groups/${id}`, { method: "DELETE" }),
+  },
   list: (resource) => request(`/${resource}`),
   get: (resource, id) => request(`/${resource}/${id}`),
   create: (resource, payload) =>

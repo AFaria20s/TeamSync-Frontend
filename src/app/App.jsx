@@ -7,6 +7,7 @@ import VerifyEmailPage from "../pages/VerifyEmailPage";
 import DashboardPage from "../pages/DashboardPage";
 import AthletesPage from "../pages/AthletesPage";
 import CompetitionsPage from "../pages/CompetitionsPage";
+import GroupsPage from "../pages/GroupsPage";
 import ResourcePage from "../pages/ResourcePage";
 import TeamSettingsPage from "../pages/TeamSettingsPage";
 import HomePage from "../pages/HomePage";
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/athletes" element={<AthletesPage />} />
         <Route path="/competitions" element={<CompetitionsPage />} />
+        <Route path="/groups" element={<GroupsPage />} />
         <Route
           path="/staff"
           element={
