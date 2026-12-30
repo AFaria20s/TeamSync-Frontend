@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import LanguageSelector from "../components/ui/LanguageSelector";
+import ThemeToggle from "../components/ui/ThemeToggle";
 import SiteFooter from "../components/layout/SiteFooter";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -24,6 +25,7 @@ export default function HomePage() {
           <a href="#about">{t("home.about")}</a>
         </nav>
         <div className="marketing-actions">
+          <ThemeToggle />
           <LanguageSelector compact />
           <Link className="header-login" to="/login">
             {t("home.signIn")}
