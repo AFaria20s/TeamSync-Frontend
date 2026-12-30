@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Icon from "./Icon";
+import Alert from "./Alert";
 import { useLanguage } from "../../context/LanguageContext";
 
 export default function ResourceForm({
@@ -8,6 +9,7 @@ export default function ResourceForm({
   submitLabel,
   onSubmit,
   onClose,
+  error = "",
 }) {
   const [values, setValues] = useState(initial);
   const [newAddress, setNewAddress] = useState({
@@ -37,6 +39,7 @@ export default function ResourceForm({
           onSubmit(values, newAddress);
         }}
       >
+        <Alert message={error} />
         <button type="button" className="modal-close" onClick={onClose}>
           ×
         </button>

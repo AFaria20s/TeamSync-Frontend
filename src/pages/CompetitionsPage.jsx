@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import ResourcePage from "./ResourcePage";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../services/api";
 import PageHeader from "../components/ui/PageHeader";
 import Icon from "../components/ui/Icon";
 import Alert from "../components/ui/Alert";
+import Loading from "../components/ui/Loading";
+import ResourceForm from "../components/ui/ResourceForm";
 import { useLanguage } from "../context/LanguageContext";
 
 const fields = [
-  { name: "name", label: "fields.sponsorName" },
+  { name: "name", label: "fields.competitionName" },
   { name: "location", label: "settings.location", required: false },
-  { name: "competitionDate", label: "fields.contractStart", type: "date" },
+  { name: "competitionDate", label: "fields.competitionDate", type: "date" },
   {
     name: "disciplineId",
     label: "fields.discipline",
@@ -18,26 +19,223 @@ const fields = [
   },
 ];
 
+function getRegisteredAthleteIds(competition, groups) {
+  const ids = new Set();
+  const addIds = (athletes) => {
+    if (!Array.isArray(athletes)) return;
+    athletes.forEach((athlete) => {
+      const id = getAthleteId(athlete);
+      if (id !== null && id !== undefined) ids.add(String(id));
+    });
+  };
+
+  addIds(competition.athleteIds);
+  addIds(competition.athletes);
+  if (Array.isArray(competition.groups)) {
+    competition.groups.forEach((group) => {
+      addIds(group.athleteIds);
+      addIds(group.athletes);
+    });
+  }
+  groups
+    .filter((group) => String(group.competitionId) === String(competition.id))
+    .forEach((group) => {
+      addIds(group.athleteIds);
+      addIds(group.athletes);
+    });
+
+  return ids;
+}
+
+function getAthleteId(athlete) {
+  return typeof athlete === "object" && athlete !== null ? athlete.id : athlete;
+}
+
+function getRequestError(reason, t) {
+  return t("resource.backendError", {
+    status: reason.status ? ` (HTTP ${reason.status})` : "",
+  });
+}
+
+function formatAddress(address) {
+  if (typeof address === "string") return address;
+  if (!address || typeof address !== "object") return "";
+  return [
+    address.street,
+    address.city,
+    address.district,
+    address.postalCode,
+    address.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function CompetitionAthleteCard({ athlete, addressById, language, t }) {
+  const address =
+    formatAddress(athlete.address) ||
+    formatAddress(addressById.get(String(athlete.addressId)));
+  const birthDay = athlete.birthDay
+    ? new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(
+        new Date(`${String(athlete.birthDay).slice(0, 10)}T12:00:00`),
+      )
+    : "";
+  const details = [
+    [t("fields.email"), athlete.email],
+    [t("fields.phone"), athlete.phone],
+    [t("fields.license"), athlete.license],
+    [t("fields.nationality"), athlete.nationality],
+    [t("fields.dateOfBirth"), birthDay],
+    [t("fields.address"), address],
+  ].filter(([, value]) => value);
+
+  return (
+    <article className="competition-athlete-card">
+      <strong>{athlete.name || athlete.email || t("fields.athlete")}</strong>
+      {details.length > 0 && (
+        <div className="competition-athlete-details">
+          {details.map(([label, value]) => (
+            <span key={label}>
+              <b>{label}:</b> {value}
+            </span>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}
+
 export default function CompetitionsPage() {
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [groupsLoaded, setGroupsLoaded] = useState(false);
+  const [athletes, setAthletes] = useState([]);
+  const [athletesLoaded, setAthletesLoaded] = useState(false);
+  const [addresses, setAddresses] = useState([]);
+  const [addressesLoaded, setAddressesLoaded] = useState(false);
+  const [results, setResults] = useState([]);
+  const [resultsLoaded, setResultsLoaded] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [relatedErrors, setRelatedErrors] = useState({});
+  const [disciplines, setDisciplines] = useState([]);
+  const [modal, setModal] = useState(null);
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [competitionFilter, setCompetitionFilter] = useState("upcoming");
+  const [registrationFilter, setRegistrationFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [regexMode, setRegexMode] = useState(false);
   const [monthCursor, setMonthCursor] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
   const [selectedDate, setSelectedDate] = useState(null);
   const { t, language } = useLanguage();
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [
+      competitionResult,
+      groupResult,
+      disciplineResult,
+    ] =
+      await Promise.allSettled([
+        api.list("competitions"),
+        api.groups.list(),
+        api.list("disciplines"),
+      ]);
+
+    if (competitionResult.status === "fulfilled") {
+      setEvents(competitionResult.value);
+    }
+    if (groupResult.status === "fulfilled") {
+      setGroups(groupResult.value);
+      setGroupsLoaded(true);
+    } else {
+      setGroups([]);
+      setGroupsLoaded(false);
+    }
+    if (disciplineResult.status === "fulfilled") {
+      setDisciplines(disciplineResult.value);
+    } else {
+      setDisciplines([]);
+    }
+    setRelatedErrors({
+      groups:
+        groupResult.status === "rejected"
+          ? getRequestError(groupResult.reason, t)
+          : "",
+      disciplines:
+        disciplineResult.status === "rejected"
+          ? getRequestError(disciplineResult.reason, t)
+          : "",
+    });
+    const listFailure = [
+      competitionResult,
+      groupResult,
+      disciplineResult,
+    ].find((result) => result.status === "rejected");
+    setError(listFailure ? getRequestError(listFailure.reason, t) : "");
+    setLoading(false);
+  }, [t]);
   useEffect(() => {
-    api
-      .list("competitions")
-      .then(setEvents)
-      .catch((reason) =>
-        setError(t("resource.backendError", {
-          status: reason.status ? ` (HTTP ${reason.status})` : "",
-        })),
-      );
-  }, []);
+    load();
+  }, [load]);
+  useEffect(() => {
+    if (!selectedCompetitionId) return undefined;
+    let active = true;
+    setDetailLoading(true);
+    setAthletesLoaded(false);
+    setAddressesLoaded(false);
+    setResultsLoaded(false);
+    setAthletes([]);
+    setAddresses([]);
+    setResults([]);
+
+    Promise.allSettled([
+      api.list("athletes"),
+      api.list("addresses"),
+      api.list("results"),
+    ]).then(([athleteResult, addressResult, resultsResult]) => {
+      if (!active) return;
+      if (athleteResult.status === "fulfilled") {
+        setAthletes(athleteResult.value);
+        setAthletesLoaded(true);
+      }
+      if (addressResult.status === "fulfilled") {
+        setAddresses(addressResult.value);
+        setAddressesLoaded(true);
+      }
+      if (resultsResult.status === "fulfilled") {
+        setResults(resultsResult.value);
+        setResultsLoaded(true);
+      }
+      setRelatedErrors((current) => ({
+        ...current,
+        athletes:
+          athleteResult.status === "rejected"
+            ? getRequestError(athleteResult.reason, t)
+            : "",
+        addresses:
+          addressResult.status === "rejected"
+            ? getRequestError(addressResult.reason, t)
+            : "",
+        results:
+          resultsResult.status === "rejected"
+            ? getRequestError(resultsResult.reason, t)
+            : "",
+      }));
+      setDetailLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedCompetitionId, t]);
+
   const grouped = useMemo(
     () =>
       events.reduce((acc, event) => {
@@ -50,21 +248,304 @@ export default function CompetitionsPage() {
       }, {}),
     [events],
   );
+  const disciplineById = useMemo(
+    () =>
+      new Map(
+        disciplines.map((discipline) => [String(discipline.id), discipline]),
+      ),
+    [disciplines],
+  );
+  const athleteById = useMemo(
+    () => new Map(athletes.map((athlete) => [String(athlete.id), athlete])),
+    [athletes],
+  );
+  const addressById = useMemo(
+    () => new Map(addresses.map((address) => [String(address.id), address])),
+    [addresses],
+  );
+  const selectedCompetition = events.find(
+    (event) => String(event.id) === String(selectedCompetitionId),
+  );
+  const selectedGroups = selectedCompetition
+    ? [
+        ...new Map(
+          [
+            ...(Array.isArray(selectedCompetition.groups)
+              ? selectedCompetition.groups
+              : []),
+            ...groups.filter(
+              (group) =>
+                String(group.competitionId) ===
+                String(selectedCompetition.id),
+            ),
+          ].map((group) => [String(group.id ?? group.name), group]),
+        ).values(),
+      ]
+    : [];
+  const athletesForGroup = (group) => {
+    const members = new Map();
+    [...(group.athleteIds || []), ...(group.athletes || [])].forEach(
+      (athlete) => {
+        const id = getAthleteId(athlete);
+        if (id === null || id === undefined) return;
+        const key = String(id);
+        members.set(
+          key,
+          athleteById.get(key) ||
+            (typeof athlete === "object"
+              ? athlete
+              : {
+                  id,
+                  name: t("competition.athleteUnavailable", { id }),
+                }),
+        );
+      },
+    );
+    return [...members.values()];
+  };
+  const selectedAthleteIds = selectedCompetition
+    ? getRegisteredAthleteIds(selectedCompetition, selectedGroups)
+    : new Set();
+  const embeddedCompetitionAthletes = Array.isArray(
+    selectedCompetition?.athletes,
+  )
+    ? selectedCompetition.athletes
+    : [];
+  const selectedAthletes = [...selectedAthleteIds].map(
+    (id) =>
+      athleteById.get(id) ||
+      embeddedCompetitionAthletes.find(
+        (athlete) => String(getAthleteId(athlete)) === id,
+      ) ||
+      { id, name: t("competition.athleteUnavailable", { id }) },
+  );
+  const groupedAthleteIds = new Set(
+    selectedGroups.flatMap((group) =>
+      athletesForGroup(group).map((athlete) => String(athlete.id)),
+    ),
+  );
+  const ungroupedAthletes = selectedAthletes.filter(
+    (athlete) => !groupedAthleteIds.has(String(athlete.id)),
+  );
+  const selectedResults = selectedCompetition
+    ? results.filter(
+        (result) => {
+          const resultCompetitionId =
+            result.competitionId ??
+            (typeof result.competition === "object"
+              ? result.competition?.id
+              : result.competition);
+          return String(resultCompetitionId) === String(selectedCompetition.id);
+        },
+      )
+    : [];
+  const embeddedResults = Array.isArray(selectedCompetition?.results)
+    ? selectedCompetition.results
+    : [];
+  const linkedResults = [
+    ...new Map(
+      [...embeddedResults, ...selectedResults].map((result, index) => [
+        String(
+          result.id ??
+            `${getAthleteId(result.athlete ?? result.athleteId)}-${result.position ?? index}`,
+        ),
+        result,
+      ]),
+    ).values(),
+  ];
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const filterCompetition = (competition) => {
-    if (!competition.competitionDate || competitionFilter === "all")
-      return competitionFilter === "all";
-    const date = new Date(`${competition.competitionDate}T00:00:00`);
-    return competitionFilter === "past" ? date < today : date >= today;
+  const localizedDate = (date, options) =>
+    date
+      ? new Intl.DateTimeFormat(language, options).format(
+          new Date(`${date}T12:00:00`),
+        )
+      : "";
+  const relativeDate = (date) => {
+    if (!date) return "";
+    const eventDay = new Date(`${date}T00:00:00`);
+    const dayDifference = Math.round((eventDay - today) / 86400000);
+    return new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(
+      dayDifference,
+      "day",
+    );
   };
+  const dateDetails = (competition) =>
+    competition?.competitionDate
+      ? localizedDate(competition.competitionDate, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : t("competition.noDate");
+  const registeredCount = (competition) =>
+    groupsLoaded ||
+    Array.isArray(competition.groups) ||
+    Array.isArray(competition.athleteIds) ||
+    Array.isArray(competition.athletes)
+      ? getRegisteredAthleteIds(competition, groups).size
+      : null;
+  const searchMatcher = useMemo(() => {
+    const term = query.trim();
+    if (!term) return { matches: () => true, error: "" };
+    if (regexMode) {
+      try {
+        const expression = new RegExp(term, "i");
+        return {
+          matches: (value) => expression.test(String(value || "")),
+          error: "",
+        };
+      } catch {
+        return {
+          matches: () => false,
+          error: t("groups.invalidRegex"),
+        };
+      }
+    }
+
+    const normalized = term.toLocaleLowerCase(language);
+    return {
+      matches: (value) =>
+        String(value || "")
+          .toLocaleLowerCase(language)
+          .includes(normalized),
+      error: "",
+    };
+  }, [language, query, regexMode, t]);
+  const visibleEvents = events
+    .filter((event) => {
+      if (event.competitionDate) {
+        const date = new Date(`${event.competitionDate}T00:00:00`);
+        if (competitionFilter === "past" && date >= today) return false;
+        if (competitionFilter === "upcoming" && date < today) return false;
+      } else if (competitionFilter !== "all") {
+        return false;
+      }
+
+      const count = registeredCount(event);
+      if (
+        registrationFilter === "registered" &&
+        (count === null || count === 0)
+      )
+        return false;
+      if (registrationFilter === "unregistered" && count !== 0) return false;
+
+      const discipline =
+        event.discipline?.name ||
+        disciplineById.get(String(event.disciplineId))?.name;
+      const searchable = [
+        event.name,
+        event.location,
+        event.competitionDate,
+        event.competitionDate
+          ? localizedDate(event.competitionDate, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })
+          : "",
+        discipline,
+        count,
+      ];
+      return searchMatcher.matches(searchable.join(" "));
+    })
+    .sort((left, right) => {
+      if (!left.competitionDate) return 1;
+      if (!right.competitionDate) return -1;
+      const order = left.competitionDate.localeCompare(right.competitionDate);
+      return competitionFilter === "past" ? -order : order;
+    });
+  const detailFields = selectedCompetition
+    ? Object.entries(selectedCompetition).filter(
+        ([key, value]) =>
+          key !== "id" &&
+          key !== "name" &&
+          key !== "competitionDate" &&
+          key !== "location" &&
+          key !== "discipline" &&
+          key !== "athletes" &&
+          key !== "athleteIds" &&
+          key !== "disciplineId" &&
+          key !== "groups" &&
+          key !== "results" &&
+          !key.toLowerCase().endsWith("id") &&
+          !["createdAt", "updatedAt"].includes(key) &&
+          value !== null &&
+          value !== undefined &&
+          typeof value !== "object",
+      )
+    : [];
+  const formFields = fields.map((field) => ({
+    ...field,
+    label: t(field.label),
+    ...(field.source
+      ? {
+          options: disciplines.map((discipline) => ({
+            value: discipline.id,
+            label: discipline.name || discipline.id,
+          })),
+        }
+      : {}),
+  }));
+  const initialValues = modal?.item
+    ? Object.fromEntries(
+        fields.map((field) => [
+          field.name,
+          modal.item[field.name] ??
+            modal.item[field.name.replace("Id", "")]?.id ??
+            "",
+        ]),
+      )
+    : {};
+
+  async function save(values) {
+    setSaving(true);
+    setError("");
+    try {
+      if (modal?.id) await api.update("competitions", modal.id, values);
+      else await api.create("competitions", values);
+      setModal(null);
+      await load();
+    } catch (reason) {
+      setError(
+        t("resource.backendError", {
+          status: reason.status ? ` (HTTP ${reason.status})` : "",
+        }),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeCompetition() {
+    if (!selectedCompetition) return;
+    setSaving(true);
+    setError("");
+    try {
+      await api.remove("competitions", selectedCompetition.id);
+      setEvents((current) =>
+        current.filter((event) => event.id !== selectedCompetition.id),
+      );
+      setSelectedCompetitionId(null);
+      setConfirmingDelete(false);
+    } catch (reason) {
+      setError(
+        t("resource.backendError", {
+          status: reason.status ? ` (HTTP ${reason.status})` : "",
+        }),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (view === "list")
     return (
-      <div className="page">
+      <div className="page competitions-page">
         <PageHeader
-          eyebrow={t("resource.management")}
           title={t("nav.competitions")}
-          description={t("calendar.description")}
           action={
             <div className="view-toggle">
               <button className="active" onClick={() => setView("list")}>
@@ -76,27 +557,507 @@ export default function CompetitionsPage() {
             </div>
           }
         />
-        <div className="competition-filters">
-          <label>
-            {t("calendar.filterLabel")}
-            <select
-              value={competitionFilter}
-              onChange={(event) => setCompetitionFilter(event.target.value)}
+        {error && !modal && !confirmingDelete && <Alert message={error} />}
+        {loading ? (
+          <Loading />
+        ) : (
+          <>
+            <section
+              className="groups-filter-panel competition-search-panel"
+              aria-label={t("competition.searchLabel")}
             >
-              <option value="upcoming">{t("calendar.filterUpcoming")}</option>
-              <option value="all">{t("calendar.filterAll")}</option>
-              <option value="past">{t("calendar.filterPast")}</option>
-            </select>
-          </label>
-        </div>
-        <ResourcePage
-          resource="competitions"
-          title={t("nav.competitions")}
-          singular="competition"
-          fields={fields}
-          embedded
-          itemFilter={filterCompetition}
-        />
+              <div className="groups-search-row">
+                <label className="groups-search-box">
+                  <Icon name="search" size={17} />
+                  <span className="groups-visually-hidden">
+                    {t("competition.searchLabel")}
+                  </span>
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t("competition.searchPlaceholder")}
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className="groups-clear-search"
+                      onClick={() => setQuery("")}
+                      aria-label={t("competition.clearSearch")}
+                    >
+                      ×
+                    </button>
+                  )}
+                </label>
+                <button
+                  type="button"
+                  className={`groups-regex-toggle${regexMode ? " active" : ""}`}
+                  aria-pressed={regexMode}
+                  onClick={() => setRegexMode((current) => !current)}
+                  title={t("groups.regexHint")}
+                >
+                  .* <span>{t("groups.regex")}</span>
+                </button>
+                <button
+                  className="primary-button competition-add-button"
+                  onClick={() => setModal({})}
+                >
+                  <Icon name="plus" size={16} />{" "}
+                  {t("resource.add", { item: t("resource.competition") })}
+                </button>
+              </div>
+              {searchMatcher.error && (
+                <p className="groups-filter-error">{searchMatcher.error}</p>
+              )}
+              <div className="groups-filter-controls competition-filter-controls">
+                <label>
+                  <span>{t("calendar.filterLabel")}</span>
+                  <select
+                    value={competitionFilter}
+                    onChange={(event) =>
+                      setCompetitionFilter(event.target.value)
+                    }
+                  >
+                    <option value="upcoming">
+                      {t("calendar.filterUpcoming")}
+                    </option>
+                    <option value="all">{t("calendar.filterAll")}</option>
+                    <option value="past">{t("calendar.filterPast")}</option>
+                  </select>
+                </label>
+                <label>
+                  <span>{t("competition.registrationFilter")}</span>
+                  <select
+                    value={registrationFilter}
+                    onChange={(event) =>
+                      setRegistrationFilter(event.target.value)
+                    }
+                  >
+                    <option value="all">
+                      {t("competition.allRegistrations")}
+                    </option>
+                    <option value="registered">
+                      {t("competition.withRegistrations")}
+                    </option>
+                    <option value="unregistered">
+                      {t("competition.withoutRegistrations")}
+                    </option>
+                  </select>
+                </label>
+                <div className="competition-results-count" aria-live="polite">
+                  <strong>{visibleEvents.length}</strong>{" "}
+                  {t("common.records")}
+                </div>
+              </div>
+            </section>
+            <section className="content-card competition-list-card">
+              <div className="competition-list">
+                {visibleEvents.length === 0 ? (
+                  <div className="empty-state">
+                    {query || competitionFilter !== "upcoming" || registrationFilter !== "all"
+                      ? t("competition.noMatches")
+                      : t("common.noRecords")}
+                  </div>
+                ) : (
+                  visibleEvents.map((competition) => {
+                    const date = competition.competitionDate
+                      ? new Date(`${competition.competitionDate}T00:00:00`)
+                      : null;
+                    const count = registeredCount(competition);
+                    const discipline =
+                      competition.discipline?.name ||
+                      disciplineById.get(String(competition.disciplineId))
+                        ?.name;
+                    return (
+                      <button
+                        type="button"
+                        className="competition-list-item"
+                        key={competition.id}
+                        onClick={() =>
+                          setSelectedCompetitionId(competition.id)
+                        }
+                      >
+                        <span className="competition-date-mark">
+                          <strong>
+                            {date
+                              ? localizedDate(competition.competitionDate, {
+                                  day: "numeric",
+                                })
+                              : "—"}
+                          </strong>
+                          <small>
+                            {date
+                              ? localizedDate(competition.competitionDate, {
+                                  month: "short",
+                                })
+                              : ""}
+                          </small>
+                        </span>
+                        <span className="competition-list-copy">
+                          <span className="competition-list-date">
+                            {dateDetails(competition)}
+                            {date && (
+                              <span className="competition-relative-date">
+                                {relativeDate(competition.competitionDate)}
+                              </span>
+                            )}
+                          </span>
+                          <strong>{competition.name}</strong>
+                          <span className="competition-list-meta">
+                            <span>
+                              <Icon name="pin" size={14} />
+                              {competition.location ||
+                                t("dashboard.locationUnknown")}
+                            </span>
+                            {discipline && <span>{discipline}</span>}
+                          </span>
+                        </span>
+                        <span className="competition-registration-count">
+                          <Icon name="users" size={16} />
+                          <strong>{count ?? "—"}</strong>
+                          <small>
+                            {t(
+                              count === 1
+                                ? "competition.athlete"
+                                : "competition.athletes",
+                            )}
+                          </small>
+                        </span>
+                        <Icon name="arrow" size={17} />
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </>
+        )}
+        {selectedCompetition && (
+          <div
+            className="modal-backdrop competition-details-backdrop"
+            onMouseDown={(event) =>
+              event.target === event.currentTarget &&
+              setSelectedCompetitionId(null)
+            }
+          >
+            <section
+              className="modal competition-details-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="competition-details-title"
+            >
+              <button
+                type="button"
+                className="modal-close"
+                aria-label={t("common.close")}
+                onClick={() => setSelectedCompetitionId(null)}
+              >
+                ×
+              </button>
+              <h2 id="competition-details-title">
+                {selectedCompetition.name}
+              </h2>
+              <div className="competition-details-grid">
+                <div className="competition-detail">
+                  <span>{t("fields.competitionDate")}</span>
+                  <strong>{dateDetails(selectedCompetition)}</strong>
+                  {selectedCompetition.competitionDate && (
+                    <small>
+                      {relativeDate(selectedCompetition.competitionDate)}
+                    </small>
+                  )}
+                </div>
+                <div className="competition-detail">
+                  <span>{t("settings.location")}</span>
+                  <strong>
+                    {selectedCompetition.location ||
+                      t("dashboard.locationUnknown")}
+                  </strong>
+                </div>
+                <div className="competition-detail">
+                  <span>{t("fields.discipline")}</span>
+                  <strong>
+                    {selectedCompetition.discipline?.name ||
+                      disciplineById.get(
+                        String(selectedCompetition.disciplineId),
+                      )?.name ||
+                      "—"}
+                  </strong>
+                </div>
+                <div className="competition-detail">
+                  <span>{t("competition.registeredAthletes")}</span>
+                  <strong>
+                    {registeredCount(selectedCompetition) ?? "—"}
+                  </strong>
+                </div>
+                {detailFields.map(([key, value]) => (
+                  <div className="competition-detail" key={key}>
+                    <span>
+                      {t(`fields.${key}`) === `fields.${key}`
+                        ? key
+                            .replace(/([A-Z])/g, " $1")
+                            .replace(/^./, (letter) => letter.toUpperCase())
+                        : t(`fields.${key}`)}
+                    </span>
+                    <strong>{String(value)}</strong>
+                  </div>
+                ))}
+              </div>
+              {relatedErrors.disciplines && (
+                <Alert message={relatedErrors.disciplines} />
+              )}
+              {detailLoading && (
+                <div
+                  className="competition-related-loading"
+                  aria-live="polite"
+                >
+                  <span />
+                  {t("common.loading")}
+                </div>
+              )}
+              <div className="competition-related-sections">
+                <section className="competition-related-section">
+                  <div className="competition-related-heading">
+                    <h3>{t("groups.title")}</h3>
+                    <span>{selectedGroups.length}</span>
+                  </div>
+                  {!groupsLoaded && relatedErrors.groups && (
+                    <Alert message={relatedErrors.groups} />
+                  )}
+                  {!athletesLoaded && relatedErrors.athletes && (
+                    <Alert message={relatedErrors.athletes} />
+                  )}
+                  {!addressesLoaded &&
+                    relatedErrors.addresses &&
+                    selectedAthletes.some((athlete) => athlete.addressId) && (
+                      <Alert message={relatedErrors.addresses} />
+                    )}
+                  {selectedGroups.length ? (
+                    <div className="competition-group-list">
+                      {selectedGroups.map((group) => {
+                        const members = athletesForGroup(group);
+                        return (
+                          <article
+                            className="competition-group-detail"
+                            key={group.id ?? group.name}
+                          >
+                            <div className="competition-group-heading">
+                              <strong>{group.name}</strong>
+                              <span>
+                                {members.length}{" "}
+                                {t(
+                                  members.length === 1
+                                    ? "groups.athleteSingular"
+                                    : "groups.athletePlural",
+                                )}
+                              </span>
+                            </div>
+                            {members.length ? (
+                              <div className="competition-athlete-list">
+                                {members.map((athlete) => (
+                                  <CompetitionAthleteCard
+                                    key={athlete.id}
+                                    athlete={athlete}
+                                    addressById={addressById}
+                                    language={language}
+                                    t={t}
+                                  />
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="competition-empty-related">
+                                {t("groups.noAthletes")}
+                              </p>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : groupsLoaded ? (
+                    <p className="competition-empty-related">
+                      {t("groups.emptyTitle")}
+                    </p>
+                  ) : (
+                    null
+                  )}
+                  {ungroupedAthletes.length > 0 && (
+                    <div className="competition-ungrouped">
+                      <div className="competition-group-heading">
+                        <strong>{t("competition.ungroupedAthletes")}</strong>
+                        <span>{ungroupedAthletes.length}</span>
+                      </div>
+                      <div className="competition-athlete-list">
+                        {ungroupedAthletes.map((athlete) => (
+                          <CompetitionAthleteCard
+                            key={athlete.id}
+                            athlete={athlete}
+                            addressById={addressById}
+                            language={language}
+                            t={t}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+                <section className="competition-related-section">
+                  <div className="competition-related-heading">
+                    <h3>{t("results.competitionResults")}</h3>
+                    <span>{linkedResults.length}</span>
+                  </div>
+                  {!resultsLoaded &&
+                  relatedErrors.results &&
+                  !embeddedResults.length ? (
+                    <Alert message={relatedErrors.results} />
+                  ) : linkedResults.length ? (
+                    <div className="competition-result-list">
+                      {linkedResults.map((result, index) => {
+                        const resultAthlete =
+                          result.athlete ||
+                          athleteById.get(
+                            String(getAthleteId(result.athleteId)),
+                          );
+                        const resultKey =
+                          result.id ??
+                          `${getAthleteId(result.athlete ?? result.athleteId)}-${index}`;
+                        return (
+                          <article
+                            className="competition-result-row"
+                            key={resultKey}
+                          >
+                            <strong>
+                              {resultAthlete?.name ||
+                                resultAthlete?.email ||
+                                t("competition.athleteUnavailable", {
+                                  id: getAthleteId(
+                                    result.athlete ?? result.athleteId,
+                                  ),
+                                })}
+                            </strong>
+                            <div className="competition-result-values">
+                              {result.position !== null &&
+                                result.position !== undefined && (
+                                  <span>
+                                    {t("fields.position")}: {result.position}
+                                  </span>
+                                )}
+                              {result.finishTime && (
+                                <span>
+                                  {t("fields.finishTime")}: {result.finishTime}
+                                </span>
+                              )}
+                              {result.points !== null &&
+                                result.points !== undefined && (
+                                  <span>
+                                    {t("fields.points")}: {result.points}
+                                  </span>
+                                )}
+                              {result.dnf && (
+                                <span className="competition-result-dnf">
+                                  {t("fields.dnf")}
+                                </span>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : resultsLoaded ? (
+                    <p className="competition-empty-related">
+                      {t("common.noRecords")}
+                    </p>
+                  ) : (
+                    <Alert
+                      message={
+                        relatedErrors.results ||
+                        t("resource.backendError", { status: "" })
+                      }
+                    />
+                  )}
+                </section>
+              </div>
+              <div className="competition-detail-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() =>
+                    setModal({
+                      id: selectedCompetition.id,
+                      item: selectedCompetition,
+                    })
+                  }
+                >
+                  <Icon name="edit" size={15} /> {t("common.edit")}
+                </button>
+                <button
+                  type="button"
+                  className="danger-button"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  <Icon name="trash" size={15} /> {t("common.delete")}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+        {confirmingDelete && selectedCompetition && (
+          <div className="modal-backdrop competition-confirm-backdrop">
+            <section
+              className="modal competition-confirm-modal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="competition-delete-title"
+            >
+              <span className="eyebrow">{t("common.delete")}</span>
+              <h2 id="competition-delete-title">
+                {t("competition.confirmDeleteTitle")}
+              </h2>
+              <Alert message={error} />
+              <p>
+                {t("competition.deleteConfirm", {
+                  name: selectedCompetition.name,
+                })}
+              </p>
+              <div className="competition-detail-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={saving}
+                >
+                  {t("common.cancel")}
+                </button>
+                <button
+                  type="button"
+                  className="danger-button"
+                  onClick={removeCompetition}
+                  disabled={saving}
+                >
+                  {saving
+                    ? t("common.loading")
+                    : t("competition.confirmDelete")}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+        {modal && (
+          <ResourceForm
+            fields={formFields}
+            initial={initialValues}
+            submitLabel={
+              modal.id
+                ? t("resource.save", {
+                    item: t("resource.competition"),
+                  })
+                : t("resource.create", {
+                    item: t("resource.competition"),
+                  })
+            }
+            onSubmit={save}
+            onClose={() => setModal(null)}
+            error={error}
+          />
+        )}
       </div>
     );
   const year = monthCursor.getFullYear();
