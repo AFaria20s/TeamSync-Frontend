@@ -6,6 +6,12 @@ import Alert from "../components/ui/Alert";
 import Loading from "../components/ui/Loading";
 import ResourceForm from "../components/ui/ResourceForm";
 import { useLanguage } from "../context/LanguageContext";
+import {
+  durationInputToIso,
+  formatDuration,
+  formatDurationInput,
+  parseDurationSeconds,
+} from "../utils/resultTime";
 
 const fields = [
   { name: "name", label: "fields.competitionName" },
@@ -16,6 +22,40 @@ const fields = [
     label: "fields.discipline",
     type: "select",
     source: "disciplines",
+  },
+];
+
+const resultFields = [
+  {
+    name: "athleteId",
+    label: "fields.athlete",
+    type: "select",
+  },
+  {
+    name: "position",
+    label: "fields.position",
+    type: "number",
+    required: false,
+  },
+  {
+    name: "finishTime",
+    label: "fields.finishTime",
+    placeholder: "HH:MM:SS",
+    pattern: "\\d+:[0-5]\\d:[0-5]\\d(?:\\.\\d{1,9})?",
+    required: false,
+  },
+  {
+    name: "points",
+    label: "fields.points",
+    type: "number",
+    step: "any",
+    required: false,
+  },
+  {
+    name: "dnf",
+    label: "fields.dnf",
+    type: "checkbox",
+    required: false,
   },
 ];
 
@@ -105,6 +145,107 @@ function CompetitionAthleteCard({ athlete, addressById, language, t }) {
   );
 }
 
+function CompetitionSearchFilters({
+  query,
+  onQueryChange,
+  regexMode,
+  onRegexModeChange,
+  searchError,
+  competitionFilter,
+  onCompetitionFilterChange,
+  registrationFilter,
+  onRegistrationFilterChange,
+  visibleCount,
+  onAdd,
+  t,
+}) {
+  return (
+    <section
+      className="groups-filter-panel competition-search-panel"
+      aria-label={t("competition.searchLabel")}
+    >
+      <div className="groups-search-row">
+        <label className="groups-search-box">
+          <Icon name="search" size={17} />
+          <span className="groups-visually-hidden">
+            {t("competition.searchLabel")}
+          </span>
+          <input
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value)}
+            placeholder={t("competition.searchPlaceholder")}
+          />
+          {query && (
+            <button
+              type="button"
+              className="groups-clear-search"
+              onClick={() => onQueryChange("")}
+              aria-label={t("competition.clearSearch")}
+            >
+              ×
+            </button>
+          )}
+        </label>
+        <button
+          type="button"
+          className={`groups-regex-toggle${regexMode ? " active" : ""}`}
+          aria-pressed={regexMode}
+          aria-label={t("competition.regexHint")}
+          onClick={onRegexModeChange}
+          title={t("competition.regexHint")}
+        >
+          .* <span>{t("competition.regex")}</span>
+        </button>
+        {onAdd && (
+          <button
+            className="primary-button competition-add-button"
+            onClick={onAdd}
+          >
+            <Icon name="plus" size={16} />{" "}
+            {t("resource.add", { item: t("resource.competition") })}
+          </button>
+        )}
+      </div>
+      {searchError && (
+        <p className="groups-filter-error" role="alert">
+          {searchError}
+        </p>
+      )}
+      <div className="groups-filter-controls competition-filter-controls">
+        <label>
+          <span>{t("calendar.filterLabel")}</span>
+          <select
+            value={competitionFilter}
+            onChange={(event) => onCompetitionFilterChange(event.target.value)}
+          >
+            <option value="upcoming">{t("calendar.filterUpcoming")}</option>
+            <option value="all">{t("calendar.filterAll")}</option>
+            <option value="past">{t("calendar.filterPast")}</option>
+          </select>
+        </label>
+        <label>
+          <span>{t("competition.registrationFilter")}</span>
+          <select
+            value={registrationFilter}
+            onChange={(event) => onRegistrationFilterChange(event.target.value)}
+          >
+            <option value="all">{t("competition.allRegistrations")}</option>
+            <option value="registered">
+              {t("competition.withRegistrations")}
+            </option>
+            <option value="unregistered">
+              {t("competition.withoutRegistrations")}
+            </option>
+          </select>
+        </label>
+        <div className="competition-results-count" aria-live="polite">
+          <strong>{visibleCount}</strong> {t("common.records")}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function CompetitionsPage() {
   const [view, setView] = useState("list");
   const [events, setEvents] = useState([]);
@@ -120,6 +261,9 @@ export default function CompetitionsPage() {
   const [relatedErrors, setRelatedErrors] = useState({});
   const [disciplines, setDisciplines] = useState([]);
   const [modal, setModal] = useState(null);
+  const [resultModal, setResultModal] = useState(null);
+  const [resultError, setResultError] = useState("");
+  const [resultSaving, setResultSaving] = useState(false);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -236,18 +380,6 @@ export default function CompetitionsPage() {
     };
   }, [selectedCompetitionId, t]);
 
-  const grouped = useMemo(
-    () =>
-      events.reduce((acc, event) => {
-        if (event.competitionDate)
-          acc[event.competitionDate] = [
-            ...(acc[event.competitionDate] || []),
-            event,
-          ];
-        return acc;
-      }, {}),
-    [events],
-  );
   const disciplineById = useMemo(
     () =>
       new Map(
@@ -399,7 +531,7 @@ export default function CompetitionsPage() {
       } catch {
         return {
           matches: () => false,
-          error: t("groups.invalidRegex"),
+          error: t("competition.invalidRegex"),
         };
       }
     }
@@ -457,6 +589,14 @@ export default function CompetitionsPage() {
       const order = left.competitionDate.localeCompare(right.competitionDate);
       return competitionFilter === "past" ? -order : order;
     });
+  const grouped = events.reduce((acc, event) => {
+    if (event.competitionDate)
+      acc[event.competitionDate] = [
+        ...(acc[event.competitionDate] || []),
+        event,
+      ];
+    return acc;
+  }, {});
   const detailFields = selectedCompetition
     ? Object.entries(selectedCompetition).filter(
         ([key, value]) =>
@@ -477,6 +617,37 @@ export default function CompetitionsPage() {
           typeof value !== "object",
       )
     : [];
+  const resultFormFields = resultFields.map((field) => ({
+    ...field,
+    label: t(field.label),
+    ...(field.name === "athleteId"
+      ? {
+          options: [...athletes]
+            .sort((left, right) =>
+              String(left.name || left.email || "").localeCompare(
+                String(right.name || right.email || ""),
+                language,
+              ),
+            )
+            .map((athlete) => ({
+              value: athlete.id,
+              label: athlete.name || athlete.email || athlete.id,
+            })),
+        }
+      : {}),
+  }));
+  const resultInitialValues = resultModal?.item
+    ? Object.fromEntries(
+        resultFields.map((field) => [
+          field.name,
+          field.name === "finishTime"
+            ? formatDurationInput(resultModal.item[field.name])
+            : field.name === "dnf"
+            ? Boolean(resultModal.item[field.name])
+            : resultModal.item[field.name] ?? "",
+        ]),
+      )
+    : {};
   const formFields = fields.map((field) => ({
     ...field,
     label: t(field.label),
@@ -516,6 +687,61 @@ export default function CompetitionsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveResult(values) {
+    if (!selectedCompetition) return;
+    setResultSaving(true);
+    setResultError("");
+    const payload = {
+      athleteId: values.athleteId,
+      competitionId: selectedCompetition.id,
+      position: values.position === "" ? null : Number(values.position),
+      finishTime: durationInputToIso(values.finishTime),
+      points: values.points === "" ? null : Number(values.points),
+      dnf: Boolean(values.dnf),
+    };
+    try {
+      const saved = resultModal?.id
+        ? await api.update("results", resultModal.id, payload)
+        : await api.create("results", payload);
+      setResults((current) =>
+        resultModal?.id
+          ? current.map((result) =>
+              String(result.id) === String(saved.id) ? saved : result,
+            )
+          : [...current, saved],
+      );
+      setResultModal(null);
+    } catch (reason) {
+      setResultError(getRequestError(reason, t));
+    } finally {
+      setResultSaving(false);
+    }
+  }
+
+  async function removeResult(result) {
+    if (
+      !result.id ||
+      !window.confirm(
+        t("results.deleteConfirm", {
+          name:
+            result.athleteName ||
+            result.athlete?.name ||
+            t("fields.athlete"),
+        }),
+      )
+    )
+      return;
+    setResultError("");
+    try {
+      await api.remove("results", result.id);
+      setResults((current) =>
+        current.filter((entry) => String(entry.id) !== String(result.id)),
+      );
+    } catch (reason) {
+      setResultError(getRequestError(reason, t));
     }
   }
 
@@ -562,93 +788,22 @@ export default function CompetitionsPage() {
           <Loading />
         ) : (
           <>
-            <section
-              className="groups-filter-panel competition-search-panel"
-              aria-label={t("competition.searchLabel")}
-            >
-              <div className="groups-search-row">
-                <label className="groups-search-box">
-                  <Icon name="search" size={17} />
-                  <span className="groups-visually-hidden">
-                    {t("competition.searchLabel")}
-                  </span>
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={t("competition.searchPlaceholder")}
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      className="groups-clear-search"
-                      onClick={() => setQuery("")}
-                      aria-label={t("competition.clearSearch")}
-                    >
-                      ×
-                    </button>
-                  )}
-                </label>
-                <button
-                  type="button"
-                  className={`groups-regex-toggle${regexMode ? " active" : ""}`}
-                  aria-pressed={regexMode}
-                  onClick={() => setRegexMode((current) => !current)}
-                  title={t("groups.regexHint")}
-                >
-                  .* <span>{t("groups.regex")}</span>
-                </button>
-                <button
-                  className="primary-button competition-add-button"
-                  onClick={() => setModal({})}
-                >
-                  <Icon name="plus" size={16} />{" "}
-                  {t("resource.add", { item: t("resource.competition") })}
-                </button>
-              </div>
-              {searchMatcher.error && (
-                <p className="groups-filter-error">{searchMatcher.error}</p>
-              )}
-              <div className="groups-filter-controls competition-filter-controls">
-                <label>
-                  <span>{t("calendar.filterLabel")}</span>
-                  <select
-                    value={competitionFilter}
-                    onChange={(event) =>
-                      setCompetitionFilter(event.target.value)
-                    }
-                  >
-                    <option value="upcoming">
-                      {t("calendar.filterUpcoming")}
-                    </option>
-                    <option value="all">{t("calendar.filterAll")}</option>
-                    <option value="past">{t("calendar.filterPast")}</option>
-                  </select>
-                </label>
-                <label>
-                  <span>{t("competition.registrationFilter")}</span>
-                  <select
-                    value={registrationFilter}
-                    onChange={(event) =>
-                      setRegistrationFilter(event.target.value)
-                    }
-                  >
-                    <option value="all">
-                      {t("competition.allRegistrations")}
-                    </option>
-                    <option value="registered">
-                      {t("competition.withRegistrations")}
-                    </option>
-                    <option value="unregistered">
-                      {t("competition.withoutRegistrations")}
-                    </option>
-                  </select>
-                </label>
-                <div className="competition-results-count" aria-live="polite">
-                  <strong>{visibleEvents.length}</strong>{" "}
-                  {t("common.records")}
-                </div>
-              </div>
-            </section>
+            <CompetitionSearchFilters
+              query={query}
+              onQueryChange={setQuery}
+              regexMode={regexMode}
+              onRegexModeChange={() =>
+                setRegexMode((current) => !current)
+              }
+              searchError={searchMatcher.error}
+              competitionFilter={competitionFilter}
+              onCompetitionFilterChange={setCompetitionFilter}
+              registrationFilter={registrationFilter}
+              onRegistrationFilterChange={setRegistrationFilter}
+              visibleCount={visibleEvents.length}
+              onAdd={() => setModal({})}
+              t={t}
+            />
             <section className="content-card competition-list-card">
               <div className="competition-list">
                 {visibleEvents.length === 0 ? (
@@ -902,8 +1057,23 @@ export default function CompetitionsPage() {
                 <section className="competition-related-section">
                   <div className="competition-related-heading">
                     <h3>{t("results.competitionResults")}</h3>
-                    <span>{linkedResults.length}</span>
+                    <div className="competition-results-heading-actions">
+                      <span>{linkedResults.length}</span>
+                      <button
+                        type="button"
+                        className="secondary-button competition-add-result"
+                        disabled={!athletesLoaded || athletes.length === 0}
+                        onClick={() => {
+                          setResultError("");
+                          setResultModal({});
+                        }}
+                      >
+                        <Icon name="plus" size={14} />
+                        {t("results.addResult")}
+                      </button>
+                    </div>
                   </div>
+                  {resultError && <Alert message={resultError} />}
                   {!resultsLoaded &&
                   relatedErrors.results &&
                   !embeddedResults.length ? (
@@ -919,13 +1089,17 @@ export default function CompetitionsPage() {
                         const resultKey =
                           result.id ??
                           `${getAthleteId(result.athlete ?? result.athleteId)}-${index}`;
+                        const finishTimeSeconds = parseDurationSeconds(
+                          result.finishTime,
+                        );
                         return (
                           <article
                             className="competition-result-row"
                             key={resultKey}
                           >
                             <strong>
-                              {resultAthlete?.name ||
+                              {result.athleteName ||
+                                resultAthlete?.name ||
                                 resultAthlete?.email ||
                                 t("competition.athleteUnavailable", {
                                   id: getAthleteId(
@@ -942,7 +1116,13 @@ export default function CompetitionsPage() {
                                 )}
                               {result.finishTime && (
                                 <span>
-                                  {t("fields.finishTime")}: {result.finishTime}
+                                  {t("fields.finishTime")}:{" "}
+                                  {finishTimeSeconds === null
+                                    ? result.finishTime
+                                    : formatDuration(
+                                        finishTimeSeconds,
+                                        language,
+                                      )}
                                 </span>
                               )}
                               {result.points !== null &&
@@ -957,6 +1137,29 @@ export default function CompetitionsPage() {
                                 </span>
                               )}
                             </div>
+                            {result.id && (
+                              <div className="competition-result-actions">
+                                <button
+                                  type="button"
+                                  className="edit-button"
+                                  aria-label={t("results.editResult")}
+                                  onClick={() => {
+                                    setResultError("");
+                                    setResultModal({ id: result.id, item: result });
+                                  }}
+                                >
+                                  <Icon name="edit" size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="danger-button"
+                                  aria-label={t("common.delete")}
+                                  onClick={() => removeResult(result)}
+                                >
+                                  <Icon name="trash" size={13} />
+                                </button>
+                              </div>
+                            )}
                           </article>
                         );
                       })}
@@ -1056,6 +1259,24 @@ export default function CompetitionsPage() {
             onSubmit={save}
             onClose={() => setModal(null)}
             error={error}
+          />
+        )}
+        {resultModal && selectedCompetition && (
+          <ResourceForm
+            fields={resultFormFields}
+            initial={resultInitialValues}
+            submitLabel={
+              resultModal.id
+                ? t("results.editResult")
+                : t("results.addResult")
+            }
+            onSubmit={saveResult}
+            onClose={() => {
+              setResultModal(null);
+              setResultError("");
+            }}
+            error={resultError}
+            submitting={resultSaving}
           />
         )}
       </div>

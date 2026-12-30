@@ -107,7 +107,7 @@ const defaults = {
       name: "competitionId",
       label: "fields.competition",
       type: "select",
-      source: "competitions",
+      source: "results/competitions",
     },
     {
       name: "position",
@@ -115,8 +115,19 @@ const defaults = {
       type: "number",
       required: false,
     },
-    { name: "finishTime", label: "fields.finishTime", required: false },
-    { name: "points", label: "fields.points", type: "number", required: false },
+    {
+      name: "finishTime",
+      label: "fields.finishTime",
+      placeholder: "PT3M12.5S",
+      required: false,
+    },
+    {
+      name: "points",
+      label: "fields.points",
+      type: "number",
+      step: "any",
+      required: false,
+    },
     { name: "dnf", label: "fields.dnf", type: "checkbox", required: false },
   ],
 };
@@ -244,11 +255,26 @@ export default function ResourcePage({
   const visibleItems = itemFilter ? items.filter(itemFilter) : items;
   const itemTitle = (item) =>
     item.name ||
+    item.athleteName ||
     item.athlete?.name ||
     item.competition?.name ||
     (resource === "addresses" ? addressLabel(item) : item.id);
   const itemSubtitle = (item) =>
-    resource === "addresses"
+    resource === "results"
+      ? [
+          item.competitionName,
+          item.position != null
+            ? `${t("fields.position")}: ${item.position}`
+            : null,
+          item.points != null
+            ? `${t("fields.points")}: ${item.points}`
+            : null,
+          item.finishTime,
+          item.dnf ? t("fields.dnf") : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "—"
+      : resource === "addresses"
       ? [item.city, item.country].filter(Boolean).join(", ")
       : item.email || item.location || item.description || "—";
   return (
