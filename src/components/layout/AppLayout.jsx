@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import Icon from "../ui/Icon";
 import LanguageSelector from "../ui/LanguageSelector";
+import ThemeToggle from "../ui/ThemeToggle";
 import { useLanguage } from "../../context/LanguageContext";
 import SiteFooter from "./SiteFooter";
 
@@ -79,6 +80,7 @@ export default function AppLayout() {
             TeamSync <b>/</b> <strong>{t("nav.team")}</strong>
           </div>
           <div className="topbar-actions">
+            <ThemeToggle />
             <LanguageSelector compact />
             <div className="manager-chip">
               <div className="avatar">

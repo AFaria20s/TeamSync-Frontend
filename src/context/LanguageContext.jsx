@@ -1415,6 +1415,8 @@ Object.entries(localeText).forEach(([locale, values]) => {
 const LanguageContext = createContext(null);
 const commonTranslations = {
   en: {
+    "common.switchToDark": "Switch to dark theme",
+    "common.switchToLight": "Switch to light theme",
     "common.createAddress": "Write a new address",
     "common.newAddress": "New address",
     "common.view": "View",
@@ -1493,6 +1495,8 @@ const commonTranslations = {
     "groups.matchingCompetitions": "Matching competitions",
   },
   "pt-PT": {
+    "common.switchToDark": "Ativar tema escuro",
+    "common.switchToLight": "Ativar tema claro",
     "common.createAddress": "Escrever uma nova morada",
     "common.newAddress": "Nova morada",
     "competitionAssociation.eyebrow": "SELEÇÃO DA EQUIPA",
@@ -1515,6 +1519,8 @@ const commonTranslations = {
     "results.competitions": "Competições",
   },
   "pt-BR": {
+    "common.switchToDark": "Ativar tema escuro",
+    "common.switchToLight": "Ativar tema claro",
     "common.createAddress": "Escrever um novo endereço",
     "common.newAddress": "Novo endereço",
     "competitionAssociation.eyebrow": "SELEÇÃO DA EQUIPE",
@@ -1537,6 +1543,8 @@ const commonTranslations = {
     "results.competitions": "Competições",
   },
   es: {
+    "common.switchToDark": "Activar tema oscuro",
+    "common.switchToLight": "Activar tema claro",
     "common.createAddress": "Escribir una nueva dirección",
     "common.newAddress": "Nueva dirección",
     "competitionAssociation.eyebrow": "SELECCIÓN DEL EQUIPO",
@@ -1559,6 +1567,8 @@ const commonTranslations = {
     "results.competitions": "Competiciones",
   },
   fr: {
+    "common.switchToDark": "Activer le thème sombre",
+    "common.switchToLight": "Activer le thème clair",
     "common.createAddress": "Écrire une nouvelle adresse",
     "common.newAddress": "Nouvelle adresse",
     "competitionAssociation.eyebrow": "SÉLECTION DE L’ÉQUIPE",
@@ -1581,6 +1591,8 @@ const commonTranslations = {
     "results.competitions": "Compétitions",
   },
   "zh-CN": {
+    "common.switchToDark": "切换到深色主题",
+    "common.switchToLight": "切换到浅色主题",
     "common.createAddress": "填写新地址",
     "common.newAddress": "新地址",
     "competitionAssociation.eyebrow": "车队选择",

@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Alert from "../components/ui/Alert";
 import LanguageSelector from "../components/ui/LanguageSelector";
+import ThemeToggle from "../components/ui/ThemeToggle";
 import { useLanguage } from "../context/LanguageContext";
 import SiteFooter from "../components/layout/SiteFooter";
 import { api } from "../services/api";
@@ -67,7 +68,8 @@ export default function RegisterPage() {
           </div>
         </div>
         <div className="login-form-area">
-          <div className="login-language">
+          <div className="login-tools">
+            <ThemeToggle />
             <LanguageSelector />
           </div>
           <form className="login-form" onSubmit={submit}>

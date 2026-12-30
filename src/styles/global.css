@@ -1053,8 +1053,11 @@ footer a {
 .language-selector.compact select {
   width: 35px;
 }
-.login-language {
+.login-tools {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   top: 26px;
   right: 7%;
 }
@@ -1868,4 +1871,199 @@ footer a {
   background: transparent;
   font: inherit;
   cursor: pointer;
+}
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  background: transparent;
+  transition:
+    color 0.2s,
+    background 0.2s,
+    border-color 0.2s;
+}
+.theme-toggle:hover {
+  border-color: #b9c6f8;
+  color: var(--blue);
+  background: var(--soft);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.marketing-actions .theme-toggle {
+  width: 32px;
+  height: 32px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e7eaf0;
+  --muted: #a0a9ba;
+  --line: #303848;
+  --soft: #222c43;
+  --bg: #11151d;
+  --sidebar: #0c0f15;
+}
+:root[data-theme="dark"] .main-content {
+  background:
+    radial-gradient(circle at 95% 4%, #202a40 0, transparent 27%), var(--bg);
+}
+:root[data-theme="dark"] .topbar {
+  border-bottom-color: #2a3241;
+  background: #151a25e8;
+}
+:root[data-theme="dark"] .breadcrumbs strong,
+:root[data-theme="dark"] .manager-chip {
+  color: #dce1ea;
+}
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .content-card,
+:root[data-theme="dark"] .settings-card,
+:root[data-theme="dark"] .groups-competition-bar,
+:root[data-theme="dark"] .groups-filter-panel,
+:root[data-theme="dark"] .group-card,
+:root[data-theme="dark"] .modal,
+:root[data-theme="dark"] .group-athlete-picker,
+:root[data-theme="dark"] .view-toggle,
+:root[data-theme="dark"] .groups-search-results button,
+:root[data-theme="dark"] .language-selector {
+  border-color: #303848;
+  color: var(--ink);
+  background-color: #191f2b;
+}
+:root[data-theme="dark"] .groups-summary {
+  border-color: #303848;
+  background: linear-gradient(110deg, #1d2638, #191f2b);
+}
+:root[data-theme="dark"] .groups-search-box,
+:root[data-theme="dark"] .group-athlete-picker {
+  border-color: #303848;
+  background: #141a24;
+}
+:root[data-theme="dark"] .groups-regex-toggle,
+:root[data-theme="dark"] .groups-search-results button {
+  border-color: #303848;
+  color: #c4ccda;
+  background: #191f2b;
+}
+:root[data-theme="dark"] .stat-card span,
+:root[data-theme="dark"] .data-row strong,
+:root[data-theme="dark"] .calendar-day b,
+:root[data-theme="dark"] .group-athlete-option-copy strong,
+:root[data-theme="dark"] .group-card h2 {
+  color: #e3e7ef;
+}
+:root[data-theme="dark"] .stat-card small,
+:root[data-theme="dark"] .table-toolbar span,
+:root[data-theme="dark"] .data-row small,
+:root[data-theme="dark"] .calendar-weekdays,
+:root[data-theme="dark"] .groups-summary span,
+:root[data-theme="dark"] .group-member,
+:root[data-theme="dark"] .group-athlete-option-copy small {
+  color: #9da7b7;
+}
+:root[data-theme="dark"] .data-row,
+:root[data-theme="dark"] .resource-row,
+:root[data-theme="dark"] .calendar-event-row,
+:root[data-theme="dark"] .group-member-count,
+:root[data-theme="dark"] .group-manage-button,
+:root[data-theme="dark"] .groups-search-results {
+  border-color: #303848;
+}
+:root[data-theme="dark"] .calendar-day,
+:root[data-theme="dark"] .competition-filters select,
+:root[data-theme="dark"] .settings-fields input,
+:root[data-theme="dark"] .settings-fields textarea,
+:root[data-theme="dark"] .settings-fields select,
+:root[data-theme="dark"] .modal input,
+:root[data-theme="dark"] .modal select,
+:root[data-theme="dark"] .group-form-fields input,
+:root[data-theme="dark"] .group-form-fields select,
+:root[data-theme="dark"] .groups-competition-bar select,
+:root[data-theme="dark"] .groups-filter-controls select {
+  border-color: #394354;
+  color: #e3e7ef;
+  background: #141a24;
+}
+:root[data-theme="dark"] .calendar-day.has-events,
+:root[data-theme="dark"] .group-athlete-option:hover,
+:root[data-theme="dark"] .group-athlete-option.selected,
+:root[data-theme="dark"] .icon-action:hover {
+  border-color: #38476a;
+  background: #202b42;
+}
+:root[data-theme="dark"] .login-shell,
+:root[data-theme="dark"] .login-form-area {
+  background: #11151d;
+}
+:root[data-theme="dark"] .login-form label,
+:root[data-theme="dark"] .settings-fields label,
+:root[data-theme="dark"] .modal label,
+:root[data-theme="dark"] .group-form-fields label {
+  color: #c0c8d6;
+}
+:root[data-theme="dark"] .login-form input {
+  color: #e3e7ef;
+  background: #141a24;
+}
+:root[data-theme="dark"] .marketing-shell {
+  color: #e7eaf0;
+  background: #11151d;
+}
+:root[data-theme="dark"] .marketing-header nav,
+:root[data-theme="dark"] .header-login,
+:root[data-theme="dark"] .hero-copy > p,
+:root[data-theme="dark"] .hero-link,
+:root[data-theme="dark"] .section-intro p,
+:root[data-theme="dark"] .feature-grid p {
+  color: #a0a9ba;
+}
+:root[data-theme="dark"] .marketing-brand img,
+:root[data-theme="dark"] .hero-panel,
+:root[data-theme="dark"] .floating-badge,
+:root[data-theme="dark"] .feature-grid article,
+:root[data-theme="dark"] .site-footer:not(.site-footer-dark) {
+  border-color: #303848;
+  color: var(--ink);
+  background: #191f2b;
+}
+:root[data-theme="dark"] .hero-panel-title span,
+:root[data-theme="dark"] .hero-panel-footer b,
+:root[data-theme="dark"] .floating-badge b,
+:root[data-theme="dark"] .footer-brand {
+  color: #e3e7ef;
+}
+:root[data-theme="dark"] .hero-orbit {
+  border-color: #2a3448;
+}
+:root[data-theme="dark"] .chart {
+  border-bottom-color: #303848;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 29px,
+    #293242 30px
+  );
+}
+:root[data-theme="dark"] .proof-avatars span {
+  border-color: #11151d;
+}
+:root[data-theme="dark"] .login-tools .language-selector,
+:root[data-theme="dark"] .language-selector.compact {
+  background: #222c43;
+}
+:root[data-theme="dark"] .language-selector select {
+  color: #c4ccda;
+}
+:root[data-theme="dark"] .auth-message {
+  border-color: #304477;
+  color: #b7c8ff;
+  background: #1b2845;
 }

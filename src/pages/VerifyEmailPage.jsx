@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import LanguageSelector from "../components/ui/LanguageSelector";
+import ThemeToggle from "../components/ui/ThemeToggle";
 import SiteFooter from "../components/layout/SiteFooter";
 import { api } from "../services/api";
 import { useLanguage } from "../context/LanguageContext";
@@ -33,7 +34,7 @@ export default function VerifyEmailPage() {
         <div className="visual-content"><span className="eyebrow light">{t("auth.securityEyebrow")}</span><h1 dangerouslySetInnerHTML={{ __html: t("auth.verifyTitle") }} /><p>{t("auth.verifyDescription")}</p></div>
       </div>
       <div className="login-form-area">
-        <div className="login-language"><LanguageSelector /></div>
+        <div className="login-tools"><ThemeToggle /><LanguageSelector /></div>
         <div className="login-form">
           <span className="eyebrow">{t("auth.emailVerification")}</span>
           <h2>
