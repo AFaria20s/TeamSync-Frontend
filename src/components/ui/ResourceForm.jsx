@@ -10,6 +10,7 @@ export default function ResourceForm({
   onSubmit,
   onClose,
   error = "",
+  submitting = false,
 }) {
   const [values, setValues] = useState(initial);
   const [newAddress, setNewAddress] = useState({
@@ -100,6 +101,8 @@ export default function ResourceForm({
                       required={field.required !== false}
                       name={field.name}
                       type={field.type || "text"}
+                      step={field.step}
+                      pattern={field.pattern}
                       value={values[field.name] || ""}
                       onChange={change}
                       placeholder={field.placeholder}
@@ -130,7 +133,11 @@ export default function ResourceForm({
             </div>
           </div>
         )}
-        <button className="primary-button modal-submit" type="submit">
+        <button
+          className="primary-button modal-submit"
+          type="submit"
+          disabled={submitting}
+        >
           {resolvedSubmitLabel} <Icon name="arrow" size={15} />
         </button>
       </form>

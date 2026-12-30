@@ -2580,3 +2580,301 @@ footer a {
 :root[data-theme="dark"] .competition-results-count strong {
   color: var(--ink);
 }
+
+.competition-results-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.competition-add-result {
+  min-height: 31px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+.competition-result-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+}
+.competition-result-actions button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+}
+
+.results-page .page-heading {
+  margin-bottom: 20px;
+}
+.results-filter-card {
+  padding: 18px;
+  margin-bottom: 13px;
+}
+.results-filter-heading,
+.results-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.results-filter-heading {
+  margin-bottom: 15px;
+}
+.results-search {
+  margin-bottom: 13px;
+}
+.results-search .groups-search-box {
+  height: 38px;
+}
+.results-search .groups-regex-toggle {
+  min-height: 38px;
+}
+.results-filter-heading h2,
+.results-section-heading h2 {
+  margin: 4px 0 0;
+  font: 700 16px Manrope;
+}
+.results-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 11px;
+}
+.results-filter-grid label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.results-filter-grid select,
+.results-filter-grid input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+  font-size: 11px;
+}
+.results-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 13px;
+}
+.results-metric-card {
+  min-width: 0;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 7px 22px #233b710a;
+}
+.results-metric-card > span,
+.results-metric-card > small {
+  display: block;
+}
+.results-metric-card > span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.results-metric-card > strong {
+  display: block;
+  overflow: hidden;
+  margin: 7px 0 4px;
+  color: var(--ink);
+  font: 800 24px Manrope;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.results-metric-card > small {
+  color: var(--muted);
+  font-size: 9px;
+}
+.results-chart-card,
+.results-discipline-card,
+.results-history-card {
+  padding: 19px;
+  margin-bottom: 13px;
+}
+.results-section-heading {
+  margin-bottom: 14px;
+}
+.results-section-heading .eyebrow,
+.results-filter-heading .eyebrow {
+  font-size: 9px;
+}
+.results-chart-unit {
+  padding: 6px 9px;
+  border-radius: 20px;
+  color: #3558cf;
+  background: #edf1ff;
+  font-size: 10px;
+  font-weight: 700;
+}
+.results-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.results-chart {
+  display: block;
+  width: 100%;
+  min-width: 480px;
+  height: 265px;
+  overflow: visible;
+}
+.results-chart line {
+  stroke: #e8ebf2;
+  stroke-dasharray: 4 5;
+}
+.results-chart text {
+  fill: #8790a0;
+  font: 10px "DM Sans", sans-serif;
+}
+.results-chart .results-chart-date {
+  fill: #626c7d;
+  font-size: 9px;
+}
+.results-chart-line {
+  fill: none;
+  stroke: #3965ff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+.results-chart circle {
+  fill: #fff;
+  stroke: #3965ff;
+  stroke-width: 3;
+}
+.results-chart-empty {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+  padding: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.results-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  text-align: left;
+}
+.results-table th,
+.results-table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.results-table thead th {
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+.results-table tbody th {
+  color: var(--ink);
+  font-weight: 700;
+}
+.results-table tbody td {
+  color: #626c7d;
+}
+.results-table tbody tr:last-child th,
+.results-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.results-dnf-badge {
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: #ad3e47;
+  background: #ffeaec;
+  font-size: 9px;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .results-metric-card,
+:root[data-theme="dark"] .results-filter-grid select,
+:root[data-theme="dark"] .results-filter-grid input {
+  border-color: #303848;
+  background: #141a24;
+}
+:root[data-theme="dark"] .results-chart-unit {
+  color: #b7c8ff;
+  background: #253452;
+}
+:root[data-theme="dark"] .results-chart line {
+  stroke: #303848;
+}
+:root[data-theme="dark"] .results-chart text {
+  fill: #a4afc0;
+}
+:root[data-theme="dark"] .results-chart .results-chart-date {
+  fill: #c4ccda;
+}
+:root[data-theme="dark"] .results-chart circle {
+  fill: #141a24;
+}
+:root[data-theme="dark"] .results-table th,
+:root[data-theme="dark"] .results-table td {
+  border-bottom-color: #303848;
+}
+:root[data-theme="dark"] .results-table tbody td {
+  color: #c4ccda;
+}
+:root[data-theme="dark"] .results-dnf-badge {
+  color: #ffb1b8;
+  background: #49282d;
+}
+@media (max-width: 1050px) {
+  .results-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .results-metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .results-filter-grid,
+  .results-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .results-search .groups-search-row {
+    flex-wrap: wrap;
+  }
+  .results-search .groups-search-box {
+    flex: 1 1 100%;
+  }
+  .results-filter-card,
+  .results-chart-card,
+  .results-discipline-card,
+  .results-history-card {
+    padding: 14px;
+  }
+  .results-filter-heading,
+  .results-section-heading {
+    align-items: flex-start;
+  }
+  .results-metric-card {
+    padding: 13px;
+  }
+  .results-metric-card > strong {
+    font-size: 21px;
+  }
+  .competition-result-row {
+    flex-wrap: wrap;
+  }
+  .competition-result-actions {
+    margin-left: auto;
+  }
+}
