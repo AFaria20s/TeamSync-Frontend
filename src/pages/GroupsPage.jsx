@@ -96,7 +96,7 @@ export default function GroupsPage() {
   const formatDate = (date) => date ? new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(date + "T12:00:00")) : "";
 
   return <div className="page groups-page">
-    <PageHeader eyebrow={t("groups.eyebrow")} title={t("groups.title")} description={t("groups.description")}
+    <PageHeader title={t("groups.title")}
       action={<button className="primary-button" onClick={createGroup} disabled={!competitions.length}><Icon name="plus" size={16} /> {t("groups.create")}</button>} />
     <Alert message={error} />{notice && <Alert message={notice} tone="success" />}
     {loading ? <Loading /> : !competitions.length ? <section className="content-card groups-empty">

@@ -58,11 +58,9 @@ export default function DashboardPage() {
   return (
     <div className="page dashboard-page">
       <PageHeader
-        eyebrow={t("dashboard.eyebrow")}
         title={t("dashboard.greeting", {
           name: manager?.name?.split(" ")[0] || "manager",
         })}
-        description={t("dashboard.description")}
         action={
           <Link className="primary-button" to="/athletes">
             {t("dashboard.manage")}

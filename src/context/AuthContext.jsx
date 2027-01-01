@@ -8,18 +8,44 @@ export function AuthProvider({ children }) {
     localStorage.getItem("teamsync_token"),
   );
   const [manager, setManager] = useState(null);
+  const [team, setTeam] = useState(null);
+  const [teamError, setTeamError] = useState(false);
   useEffect(() => {
+    let active = true;
     const signOut = () => {
       setToken(null);
       setManager(null);
+      setTeam(null);
+      setTeamError(false);
     };
     window.addEventListener("teamsync:unauthorized", signOut);
-    if (token)
+    if (token) {
       api
         .manager()
-        .then(setManager)
+        .then((currentManager) => {
+          if (active) setManager(currentManager);
+        })
         .catch(() => {});
-    return () => window.removeEventListener("teamsync:unauthorized", signOut);
+      api
+        .team()
+        .then((currentTeam) => {
+          if (!active) return;
+          setTeam(currentTeam);
+          setTeamError(false);
+        })
+        .catch((reason) => {
+          if (!active) return;
+          setTeamError(true);
+          console.error("Failed to load team:", reason);
+        });
+    } else {
+      setTeam(null);
+      setTeamError(false);
+    }
+    return () => {
+      active = false;
+      window.removeEventListener("teamsync:unauthorized", signOut);
+    };
   }, [token]);
 
   async function signIn(credentials) {
@@ -36,11 +62,23 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("teamsync_token");
     setToken(null);
     setManager(null);
+    setTeam(null);
+    setTeamError(false);
   }
 
   const value = useMemo(
-    () => ({ token, manager, updateManager: setManager, signIn, signUp, signOut }),
-    [token, manager],
+    () => ({
+      token,
+      manager,
+      team,
+      teamError,
+      updateManager: setManager,
+      updateTeam: setTeam,
+      signIn,
+      signUp,
+      signOut,
+    }),
+    [token, manager, team, teamError],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1309,9 +1309,7 @@ export default function CompetitionsPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow={t("calendar.eyebrow")}
         title={t("calendar.title")}
-        description={t("calendar.description")}
         action={
           <div className="view-toggle">
             <button onClick={() => setView("list")}>{t("common.list")}</button>

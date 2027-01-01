@@ -442,9 +442,7 @@ export default function ResultsPage() {
   return (
     <div className="page results-page">
       <PageHeader
-        eyebrow={t("results.eyebrow")}
         title={t("nav.results")}
-        description={t("results.description")}
       />
       {error && <Alert message={error} />}
 

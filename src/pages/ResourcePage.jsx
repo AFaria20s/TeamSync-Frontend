@@ -281,9 +281,7 @@ export default function ResourcePage({
     <div className={embedded ? "" : "page"}>
       {!embedded && (
         <PageHeader
-          eyebrow={t("resource.management")}
           title={translatedTitle}
-          description={t("resource.description")}
           action={
             <button className="primary-button" onClick={() => setModal({})}>
               <Icon name="plus" size={16} />{" "}
