@@ -5,9 +5,9 @@ import Icon from "../components/ui/Icon";
 import Alert from "../components/ui/Alert";
 import Loading from "../components/ui/Loading";
 import ResourceForm from "../components/ui/ResourceForm";
+import ResultRegistrationModal from "../components/results/ResultRegistrationModal";
 import { useLanguage } from "../context/LanguageContext";
 import {
-  durationInputToIso,
   formatDuration,
   formatDurationInput,
   parseDurationSeconds,
@@ -22,40 +22,6 @@ const fields = [
     label: "fields.discipline",
     type: "select",
     source: "disciplines",
-  },
-];
-
-const resultFields = [
-  {
-    name: "athleteId",
-    label: "fields.athlete",
-    type: "select",
-  },
-  {
-    name: "position",
-    label: "fields.position",
-    type: "number",
-    required: false,
-  },
-  {
-    name: "finishTime",
-    label: "fields.finishTime",
-    placeholder: "HH:MM:SS",
-    pattern: "\\d+:[0-5]\\d:[0-5]\\d(?:\\.\\d{1,9})?",
-    required: false,
-  },
-  {
-    name: "points",
-    label: "fields.points",
-    type: "number",
-    step: "any",
-    required: false,
-  },
-  {
-    name: "dnf",
-    label: "fields.dnf",
-    type: "checkbox",
-    required: false,
   },
 ];
 
@@ -459,6 +425,53 @@ export default function CompetitionsPage() {
   const ungroupedAthletes = selectedAthletes.filter(
     (athlete) => !groupedAthleteIds.has(String(athlete.id)),
   );
+  const resultAthletes = selectedAthletes
+    .filter((athlete) => athleteById.has(String(athlete.id)))
+    .map((athlete) => ({
+      ...athlete,
+      groupNames: selectedGroups
+        .filter((group) =>
+          athletesForGroup(group).some(
+            (member) => String(member.id) === String(athlete.id),
+          ),
+        )
+        .map((group) => group.name)
+        .filter(Boolean),
+    }))
+    .sort((left, right) =>
+      String(left.name || left.email || "").localeCompare(
+        String(right.name || right.email || ""),
+        language,
+      ),
+    );
+  const editingAthleteId = resultModal?.item
+    ? getAthleteId(resultModal.item.athlete ?? resultModal.item.athleteId)
+    : null;
+  const resultModalAthletes =
+    editingAthleteId !== null &&
+    !resultAthletes.some(
+      (athlete) => String(athlete.id) === String(editingAthleteId),
+    )
+      ? [
+          ...resultAthletes,
+          {
+            id: editingAthleteId,
+            name:
+              resultModal.item.athleteName ||
+              resultModal.item.athlete?.name ||
+              t("competition.athleteUnavailable", {
+                id: editingAthleteId,
+              }),
+          },
+        ]
+      : resultAthletes;
+  const sortedResultModalAthletes = [...resultModalAthletes].sort(
+    (left, right) =>
+      String(left.name || left.email || "").localeCompare(
+        String(right.name || right.email || ""),
+        language,
+      ),
+  );
   const selectedResults = selectedCompetition
     ? results.filter(
         (result) => {
@@ -617,37 +630,6 @@ export default function CompetitionsPage() {
           typeof value !== "object",
       )
     : [];
-  const resultFormFields = resultFields.map((field) => ({
-    ...field,
-    label: t(field.label),
-    ...(field.name === "athleteId"
-      ? {
-          options: [...athletes]
-            .sort((left, right) =>
-              String(left.name || left.email || "").localeCompare(
-                String(right.name || right.email || ""),
-                language,
-              ),
-            )
-            .map((athlete) => ({
-              value: athlete.id,
-              label: athlete.name || athlete.email || athlete.id,
-            })),
-        }
-      : {}),
-  }));
-  const resultInitialValues = resultModal?.item
-    ? Object.fromEntries(
-        resultFields.map((field) => [
-          field.name,
-          field.name === "finishTime"
-            ? formatDurationInput(resultModal.item[field.name])
-            : field.name === "dnf"
-            ? Boolean(resultModal.item[field.name])
-            : resultModal.item[field.name] ?? "",
-        ]),
-      )
-    : {};
   const formFields = fields.map((field) => ({
     ...field,
     label: t(field.label),
@@ -690,28 +672,38 @@ export default function CompetitionsPage() {
     }
   }
 
-  async function saveResult(values) {
+  async function saveResult({ athleteResults, description }) {
     if (!selectedCompetition) return;
     setResultSaving(true);
     setResultError("");
-    const payload = {
-      athleteId: values.athleteId,
-      competitionId: selectedCompetition.id,
-      position: values.position === "" ? null : Number(values.position),
-      finishTime: durationInputToIso(values.finishTime),
-      points: values.points === "" ? null : Number(values.points),
-      dnf: Boolean(values.dnf),
-    };
+    const cleanDescription = description.trim() || null;
     try {
-      const saved = resultModal?.id
-        ? await api.update("results", resultModal.id, payload)
-        : await api.create("results", payload);
+      let saved;
+      if (resultModal?.id) {
+        const existing = resultModal.item;
+        const athleteResult = athleteResults[0];
+        saved = await api.update("results", resultModal.id, {
+          athleteId: athleteResult.athleteId,
+          competitionId: selectedCompetition.id,
+          position: athleteResult.position,
+          finishTime: athleteResult.finishTime,
+          points: athleteResult.points,
+          dnf: athleteResult.dnf,
+          description: cleanDescription,
+        });
+      } else {
+        saved = await api.create("results/batch", {
+          athleteResults,
+          competitionId: selectedCompetition.id,
+          description: cleanDescription,
+        });
+      }
       setResults((current) =>
         resultModal?.id
           ? current.map((result) =>
               String(result.id) === String(saved.id) ? saved : result,
             )
-          : [...current, saved],
+          : [...current, ...saved],
       );
       setResultModal(null);
     } catch (reason) {
@@ -1062,7 +1054,9 @@ export default function CompetitionsPage() {
                       <button
                         type="button"
                         className="secondary-button competition-add-result"
-                        disabled={!athletesLoaded || athletes.length === 0}
+                        disabled={
+                          !athletesLoaded || resultAthletes.length === 0
+                        }
                         onClick={() => {
                           setResultError("");
                           setResultModal({});
@@ -1097,16 +1091,21 @@ export default function CompetitionsPage() {
                             className="competition-result-row"
                             key={resultKey}
                           >
-                            <strong>
-                              {result.athleteName ||
-                                resultAthlete?.name ||
-                                resultAthlete?.email ||
-                                t("competition.athleteUnavailable", {
-                                  id: getAthleteId(
-                                    result.athlete ?? result.athleteId,
-                                  ),
-                                })}
-                            </strong>
+                            <div className="competition-result-athlete">
+                              <strong>
+                                {result.athleteName ||
+                                  resultAthlete?.name ||
+                                  resultAthlete?.email ||
+                                  t("competition.athleteUnavailable", {
+                                    id: getAthleteId(
+                                      result.athlete ?? result.athleteId,
+                                    ),
+                                  })}
+                              </strong>
+                              {result.description && (
+                                <p>{result.description}</p>
+                              )}
+                            </div>
                             <div className="competition-result-values">
                               {result.position !== null &&
                                 result.position !== undefined && (
@@ -1262,9 +1261,21 @@ export default function CompetitionsPage() {
           />
         )}
         {resultModal && selectedCompetition && (
-          <ResourceForm
-            fields={resultFormFields}
-            initial={resultInitialValues}
+          <ResultRegistrationModal
+            athletes={sortedResultModalAthletes}
+            initialAthleteIds={
+              editingAthleteId !== null ? [editingAthleteId] : []
+            }
+            initialDescription={resultModal.item?.description || ""}
+            initialMetrics={{
+              position: resultModal.item?.position ?? "",
+              finishTime: formatDurationInput(
+                resultModal.item?.finishTime,
+              ),
+              points: resultModal.item?.points ?? "",
+              dnf: Boolean(resultModal.item?.dnf),
+            }}
+            singleSelection={Boolean(resultModal.id)}
             submitLabel={
               resultModal.id
                 ? t("results.editResult")

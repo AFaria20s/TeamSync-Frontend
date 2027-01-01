@@ -14,65 +14,39 @@ function relationId(value) {
   return value && typeof value === "object" ? value.id : value;
 }
 
-function valueForMetric(result, metric) {
-  if (metric === "position") {
-    if (result.dnf) return null;
-    const position = Number(result.position);
-    return Number.isFinite(position) && position > 0 ? position : null;
-  }
-  if (metric === "points") {
-    const points = Number(result.points);
-    return result.points !== null &&
-      result.points !== undefined &&
-      Number.isFinite(points)
-      ? points
-      : null;
-  }
-  return result.dnf ? null : parseDurationSeconds(result.finishTime);
+function resultPosition(result) {
+  if (result.dnf) return null;
+  const position = Number(result.position);
+  return Number.isFinite(position) && position > 0 ? position : null;
 }
 
-function formatMetric(value, metric, language) {
-  if (value === null || value === undefined || !Number.isFinite(value))
-    return "—";
-  if (metric === "finishTime") return formatDuration(value, language);
-  return new Intl.NumberFormat(language, {
-    maximumFractionDigits: metric === "position" ? 1 : 2,
-  }).format(value);
-}
-
-function ResultsTrendChart({ rows, metric, language, t }) {
-  const competitions = new Map();
+function ResultsTrendChart({ rows, language, t }) {
+  const months = new Map();
   rows.forEach((row) => {
-    if (!row.competitionDate || !row.competitionId) return;
-    const key = String(row.competitionId);
-    const current = competitions.get(key) || {
-      competitionId: key,
-      competitionName: row.competitionName,
-      competitionDate: row.competitionDate,
-      values: [],
+    const month = /^(\d{4}-(0[1-9]|1[0-2]))/.exec(
+      String(row.competitionDate || ""),
+    )?.[1];
+    if (!month) return;
+    const current = months.get(month) || {
+      month,
+      classified: 0,
+      podiums: 0,
+      dnfs: 0,
     };
-    const value = valueForMetric(row, metric);
-    if (value !== null) current.values.push(value);
-    competitions.set(key, current);
+    const position = resultPosition(row);
+    if (position !== null) {
+      current.classified += 1;
+      if (position <= 3) current.podiums += 1;
+    }
+    if (row.dnf) current.dnfs += 1;
+    months.set(month, current);
   });
 
-  const series = [...competitions.values()]
-    .map((competition) => ({
-      ...competition,
-      value:
-        competition.values.length === 0
-          ? null
-          : metric === "points"
-            ? competition.values.reduce((total, value) => total + value, 0)
-            : competition.values.reduce((total, value) => total + value, 0) /
-              competition.values.length,
-    }))
-    .filter((point) => point.value !== null)
-    .sort((left, right) =>
-      left.competitionDate.localeCompare(right.competitionDate),
-    );
+  const data = [...months.values()].sort((left, right) =>
+    left.month.localeCompare(right.month),
+  );
 
-  if (series.length === 0)
+  if (data.length === 0)
     return <div className="results-chart-empty">{t("results.noChartData")}</div>;
 
   const width = 760;
@@ -83,80 +57,130 @@ function ResultsTrendChart({ rows, metric, language, t }) {
   const bottom = 44;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
-  const visualValues = series.map((point) =>
-    metric !== "points" ? -point.value : point.value,
+  const maximum = Math.max(
+    1,
+    ...data.flatMap((month) => [
+      month.classified,
+      month.podiums,
+      month.dnfs,
+    ]),
   );
-  const minimum = Math.min(...visualValues);
-  const maximum = Math.max(...visualValues);
-  const span = maximum - minimum || 1;
-  const coordinates = series.map((point, index) => {
-    const value = metric !== "points" ? -point.value : point.value;
-    return {
-      ...point,
-      x:
-        series.length === 1
-          ? left + plotWidth / 2
-          : left + (index / (series.length - 1)) * plotWidth,
-      y: top + ((maximum - value) / span) * plotHeight,
-    };
-  });
-  const path = coordinates
-    .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`)
-    .join(" ");
-  const dateFormatter = new Intl.DateTimeFormat(language, {
-    day: "numeric",
+  const yStep = Math.max(1, Math.ceil(maximum / 4));
+  const yMaximum = Math.ceil(maximum / yStep) * yStep;
+  const yTicks = Array.from(
+    { length: yMaximum / yStep + 1 },
+    (_, index) => yMaximum - index * yStep,
+  );
+  const monthFormatter = new Intl.DateTimeFormat(language, {
     month: "short",
+    year: "2-digit",
   });
-  const labelStep = Math.max(1, Math.ceil(coordinates.length / 6));
+  const labelStep = Math.max(1, Math.ceil(data.length / 6));
+  const chartSeries = [
+    {
+      key: "classified",
+      label: t("results.classifiedResults"),
+      color: "#3965ff",
+    },
+    { key: "podiums", label: t("results.podiums"), color: "#1f9d72" },
+    { key: "dnfs", label: t("fields.dnf"), color: "#d8545c" },
+  ];
 
   return (
-    <div className="results-chart-wrap">
-      <svg
-        className="results-chart"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={t("results.trendChart")}
+    <div>
+      <div
+        className="results-chart-legend"
+        role="list"
+        aria-label={t("results.chartLegend")}
       >
-        {[0, 1, 2, 3].map((tick) => {
-          const ratio = tick / 3;
-          const y = top + ratio * plotHeight;
-          const value =
-            maximum - ratio * span;
-          const displayValue = metric !== "points" ? -value : value;
-          return (
-            <g key={tick}>
-              <line x1={left} x2={width - right} y1={y} y2={y} />
-              <text x={left - 9} y={y + 4} textAnchor="end">
-                {formatMetric(displayValue, metric, language)}
-              </text>
-            </g>
-          );
-        })}
-        <path className="results-chart-line" d={path} />
-        {coordinates.map((point, index) => (
-          <g key={point.competitionId}>
-            <circle cx={point.x} cy={point.y} r="4.5">
-              <title>
-                {`${point.competitionName} · ${dateFormatter.format(
-                  new Date(`${point.competitionDate}T12:00:00`),
-                )} · ${formatMetric(point.value, metric, language)}`}
-              </title>
-            </circle>
-            {(index % labelStep === 0 || index === coordinates.length - 1) && (
+        {chartSeries.map((entry) => (
+          <span key={entry.key} role="listitem">
+            <i style={{ backgroundColor: entry.color }} />
+            {entry.label}
+          </span>
+        ))}
+      </div>
+      <div className="results-chart-wrap">
+        <svg
+          className="results-chart"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={t("results.trendChart")}
+        >
+          {yTicks.map((value, tick) => {
+            const y = top + (tick / (yTicks.length - 1)) * plotHeight;
+            return (
+              <g key={tick}>
+                <line x1={left} x2={width - right} y1={y} y2={y} />
+                <text x={left - 9} y={y + 4} textAnchor="end">
+                  {Math.round(value)}
+                </text>
+              </g>
+            );
+          })}
+          {chartSeries.map((entry) => {
+            const points = data.map((month, index) => ({
+              x:
+                data.length === 1
+                  ? left + plotWidth / 2
+                  : left + (index / (data.length - 1)) * plotWidth,
+              y:
+                top +
+                plotHeight -
+                (month[entry.key] / yMaximum) * plotHeight,
+              value: month[entry.key],
+              month: month.month,
+            }));
+            const path = points
+              .map(
+                (point, index) =>
+                  `${index === 0 ? "M" : "L"}${point.x},${point.y}`,
+              )
+              .join(" ");
+            return (
+              <g key={entry.key} className="results-chart-series">
+                <path d={path} style={{ stroke: entry.color }} />
+                {points.map((point) => (
+                  <circle
+                    key={point.month}
+                    cx={point.x}
+                    cy={point.y}
+                    r="4"
+                    style={{ stroke: entry.color }}
+                  >
+                    <title>
+                      {`${monthFormatter.format(
+                        new Date(`${point.month}-01T12:00:00`),
+                      )} · ${entry.label}: ${point.value}`}
+                    </title>
+                  </circle>
+                ))}
+              </g>
+            );
+          })}
+          {data.map((month, index) => {
+            if (index % labelStep !== 0 && index !== data.length - 1)
+              return null;
+            const x =
+              data.length === 1
+                ? left + plotWidth / 2
+                : left + (index / (data.length - 1)) * plotWidth;
+            return (
               <text
+                key={month.month}
                 className="results-chart-date"
-                x={point.x}
+                x={x}
                 y={height - 13}
                 textAnchor="middle"
               >
-                {dateFormatter.format(
-                  new Date(`${point.competitionDate}T12:00:00`),
+                {monthFormatter.format(
+                  new Date(`${month.month}-01T12:00:00`),
                 )}
               </text>
-            )}
-          </g>
-        ))}
-      </svg>
+            );
+          })}
+        </svg>
+      </div>
     </div>
   );
 }
@@ -165,15 +189,18 @@ export default function ResultsPage() {
   const [results, setResults] = useState([]);
   const [athletes, setAthletes] = useState([]);
   const [competitions, setCompetitions] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [groupsError, setGroupsError] = useState("");
   const [athleteId, setAthleteId] = useState("all");
   const [disciplineId, setDisciplineId] = useState("all");
-  const [metric, setMetric] = useState("position");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [query, setQuery] = useState("");
   const [regexMode, setRegexMode] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(12);
+  const [selectedResult, setSelectedResult] = useState(null);
   const { t, language } = useLanguage();
 
   useEffect(() => {
@@ -183,33 +210,57 @@ export default function ResultsPage() {
       api.list("results"),
       api.list("athletes"),
       api.list("results/competitions"),
-    ]).then(([resultResponse, athleteResponse, competitionResponse]) => {
-      if (!active) return;
-      const failures = [];
-      if (resultResponse.status === "fulfilled")
-        setResults(resultResponse.value);
-      else failures.push(resultResponse.reason);
-      if (athleteResponse.status === "fulfilled")
-        setAthletes(athleteResponse.value);
-      else failures.push(athleteResponse.reason);
-      if (competitionResponse.status === "fulfilled")
-        setCompetitions(competitionResponse.value);
-      else failures.push(competitionResponse.reason);
-      setError(
-        failures.length
-          ? t("resource.backendError", {
-              status: failures[0].status
-                ? ` (HTTP ${failures[0].status})`
+      api.groups.list(),
+    ]).then(
+      ([resultResponse, athleteResponse, competitionResponse, groupResponse]) => {
+        if (!active) return;
+        const failures = [];
+        if (resultResponse.status === "fulfilled")
+          setResults(resultResponse.value);
+        else failures.push(resultResponse.reason);
+        if (athleteResponse.status === "fulfilled")
+          setAthletes(athleteResponse.value);
+        else failures.push(athleteResponse.reason);
+        if (competitionResponse.status === "fulfilled")
+          setCompetitions(competitionResponse.value);
+        else failures.push(competitionResponse.reason);
+        if (groupResponse.status === "fulfilled") {
+          setGroups(groupResponse.value);
+          setGroupsError("");
+        } else {
+          setGroups([]);
+          setGroupsError(
+            t("resource.backendError", {
+              status: groupResponse.reason.status
+                ? ` (HTTP ${groupResponse.reason.status})`
                 : "",
-            })
-          : "",
-      );
-      setLoading(false);
-    });
+            }),
+          );
+        }
+        setError(
+          failures.length
+            ? t("resource.backendError", {
+                status: failures[0].status
+                  ? ` (HTTP ${failures[0].status})`
+                  : "",
+              })
+            : "",
+        );
+        setLoading(false);
+      },
+    );
     return () => {
       active = false;
     };
   }, [t]);
+  useEffect(() => {
+    if (!selectedResult) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setSelectedResult(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selectedResult]);
 
   const athleteById = useMemo(
     () => new Map(athletes.map((athlete) => [String(athlete.id), athlete])),
@@ -353,7 +404,12 @@ export default function ResultsPage() {
               row.position,
               row.finishTime,
               row.points,
-              row.dnf ? t("fields.dnf") : t("results.finishedStatus"),
+              row.description,
+              row.dnf
+                ? t("fields.dnf")
+                : resultPosition(row) !== null
+                  ? t("results.classifiedStatus")
+                  : t("results.unclassifiedStatus"),
             ]
               .filter((value) => value !== null && value !== undefined && value !== "")
               .join(" "),
@@ -366,73 +422,91 @@ export default function ResultsPage() {
         ),
     [athleteId, disciplineId, fromDate, language, rows, searchMatcher, t, toDate],
   );
-  const metricRows = filteredRows.filter((row) => !row.dnf);
-  const positionedRows = metricRows.filter((row) => Number(row.position) > 0);
-  const totalPoints = filteredRows.reduce(
-    (total, row) => total + (Number(row.points) || 0),
-    0,
+  const classifiedRows = filteredRows.filter(
+    (row) => resultPosition(row) !== null,
   );
-  const averagePosition = positionedRows.length
-    ? positionedRows.reduce((total, row) => total + Number(row.position), 0) /
-      positionedRows.length
-    : null;
-  const podiums = positionedRows.filter(
-    (row) => Number(row.position) <= 3,
+  const wins = classifiedRows.filter(
+    (row) => resultPosition(row) === 1,
   ).length;
-  const wins = positionedRows.filter((row) => Number(row.position) === 1).length;
-  const finishRate = filteredRows.length
-    ? (filteredRows.filter((row) => !row.dnf).length / filteredRows.length) *
-      100
-    : 0;
+  const podiums = classifiedRows.filter(
+    (row) => resultPosition(row) <= 3,
+  ).length;
+  const dnfCount = filteredRows.filter((row) => row.dnf).length;
   const athletesRepresented = new Set(
-    filteredRows.map((row) => String(row.athleteId)),
+    filteredRows
+      .map((row) => row.athleteId)
+      .filter((id) => id !== null && id !== undefined && id !== "")
+      .map(String),
   ).size;
   const disciplineSummaries = useMemo(() => {
     const summary = new Map();
     filteredRows.forEach((row) => {
-      const key = String(row.disciplineId || "unknown");
+      const key = String(row.disciplineId ?? "unknown");
       const value = summary.get(key) || {
+        id: key,
         name: row.disciplineName,
         competitions: new Set(),
+        athletes: new Set(),
         results: 0,
-        points: 0,
+        classified: 0,
         wins: 0,
         podiums: 0,
-        positions: [],
-        bestTimes: [],
+        dnfs: 0,
       };
       value.results += 1;
-      if (row.competitionId) value.competitions.add(String(row.competitionId));
-      value.points += Number(row.points) || 0;
-      if (!row.dnf && Number(row.position) === 1) value.wins += 1;
-      if (!row.dnf && Number(row.position) > 0) {
-        value.positions.push(Number(row.position));
-        if (Number(row.position) <= 3) value.podiums += 1;
+      if (
+        row.competitionId !== null &&
+        row.competitionId !== undefined &&
+        row.competitionId !== ""
+      )
+        value.competitions.add(String(row.competitionId));
+      if (
+        row.athleteId !== null &&
+        row.athleteId !== undefined &&
+        row.athleteId !== ""
+      )
+        value.athletes.add(String(row.athleteId));
+      const position = resultPosition(row);
+      if (position !== null) {
+        value.classified += 1;
+        if (position === 1) value.wins += 1;
+        if (position <= 3) value.podiums += 1;
       }
-      const finishTime = row.dnf
-        ? null
-        : parseDurationSeconds(row.finishTime);
-      if (finishTime !== null) value.bestTimes.push(finishTime);
+      if (row.dnf) value.dnfs += 1;
       summary.set(key, value);
     });
-    return [...summary.values()]
-      .map((value) => ({
-        ...value,
-        averagePosition: value.positions.length
-          ? value.positions.reduce((total, position) => total + position, 0) /
-            value.positions.length
-          : null,
-        bestTime: value.bestTimes.length
-          ? Math.min(...value.bestTimes)
-          : null,
-      }))
-      .sort((left, right) => left.name.localeCompare(right.name, language));
+    return [...summary.values()].sort(
+      (left, right) =>
+        right.results - left.results ||
+        left.name.localeCompare(right.name, language),
+    );
   }, [filteredRows, language]);
-  const chartRows = useMemo(
-    () => [...filteredRows].reverse(),
-    [filteredRows],
-  );
-  const latestResults = filteredRows.slice(0, 12);
+  const latestResults = filteredRows.slice(0, visibleLimit);
+  const resultCompetition = selectedResult
+    ? competitionById.get(String(selectedResult.competitionId))
+    : null;
+  const resultAthlete = selectedResult
+    ? athleteById.get(String(selectedResult.athleteId))
+    : null;
+  const resultGroups = selectedResult
+    ? groups.filter((group) => {
+        const groupCompetitionId = relationId(
+          group.competitionId ?? group.competition,
+        );
+        if (String(groupCompetitionId) !== String(selectedResult.competitionId))
+          return false;
+        return [
+          ...(Array.isArray(group.athleteIds) ? group.athleteIds : []),
+          ...(Array.isArray(group.athletes) ? group.athletes : []),
+        ].some(
+          (id) => String(relationId(id)) === String(selectedResult.athleteId),
+        );
+      })
+    : [];
+  const resultDate = selectedResult?.competitionDate || "";
+  const resultCreatedAt = selectedResult?.createdAt
+    ? new Date(selectedResult.createdAt)
+    : null;
   const numberFormat = new Intl.NumberFormat(language, {
     maximumFractionDigits: 2,
   });
@@ -458,7 +532,6 @@ export default function ResultsPage() {
             onClick={() => {
               setAthleteId("all");
               setDisciplineId("all");
-              setMetric("position");
               setFromDate("");
               setToDate("");
               setQuery("");
@@ -539,17 +612,6 @@ export default function ResultsPage() {
             </select>
           </label>
           <label>
-            {t("results.chartMetric")}
-            <select
-              value={metric}
-              onChange={(event) => setMetric(event.target.value)}
-            >
-              <option value="position">{t("results.positionMetric")}</option>
-              <option value="points">{t("results.pointsMetric")}</option>
-              <option value="finishTime">{t("results.timeMetric")}</option>
-            </select>
-          </label>
-          <label>
             {t("results.fromDate")}
             <input
               type="date"
@@ -569,11 +631,18 @@ export default function ResultsPage() {
         </div>
       </section>
 
+      <div className="results-summary-heading">
+        <div>
+          <span className="eyebrow">{t("results.metrics")}</span>
+          <h2>{t("results.periodSummary")}</h2>
+        </div>
+        <span>{t("results.inSelectedPeriod")}</span>
+      </div>
       <section className="results-metric-grid" aria-label={t("results.metrics")}>
         <article className="results-metric-card">
           <span>{t("results.totalResults")}</span>
           <strong>{filteredRows.length}</strong>
-          <small>{t("results.inSelectedPeriod")}</small>
+          <small>{t("results.recordCountNote")}</small>
         </article>
         <article className="results-metric-card">
           <span>{t("results.athletes")}</span>
@@ -581,27 +650,27 @@ export default function ResultsPage() {
           <small>{t("results.withRecordedResults")}</small>
         </article>
         <article className="results-metric-card">
-          <span>{t("results.points")}</span>
-          <strong>{numberFormat.format(totalPoints)}</strong>
-          <small>{t("results.accumulatedPoints")}</small>
+          <span>{t("results.classifiedResults")}</span>
+          <strong>{numberFormat.format(classifiedRows.length)}</strong>
+          <small>{t("results.recordedPositionNote")}</small>
+        </article>
+        <article className="results-metric-card">
+          <span>{t("results.wins")}</span>
+          <strong>{numberFormat.format(wins)}</strong>
+          <small>{t("results.rawCountNote")}</small>
         </article>
         <article className="results-metric-card">
           <span>{t("results.podiums")}</span>
-          <strong>{podiums}</strong>
-          <small>{t("results.winsCount", { count: wins })}</small>
+          <strong>{numberFormat.format(podiums)}</strong>
+          <small>{t("results.rawCountNote")}</small>
         </article>
         <article className="results-metric-card">
-          <span>{t("results.averagePosition")}</span>
-          <strong>
-            {averagePosition === null ? "—" : numberFormat.format(averagePosition)}
-          </strong>
-          <small>
-            {t("results.finishRate", {
-              rate: `${numberFormat.format(finishRate)}%`,
-            })}
-          </small>
+          <span>{t("results.dnfCount")}</span>
+          <strong>{numberFormat.format(dnfCount)}</strong>
+          <small>{t("results.explicitDnfNote")}</small>
         </article>
       </section>
+      <p className="results-data-note">{t("results.metricCaveat")}</p>
 
       <section className="content-card results-chart-card">
         <div className="results-section-heading">
@@ -609,25 +678,20 @@ export default function ResultsPage() {
             <span className="eyebrow">{t("results.progress")}</span>
             <h2>
               {athleteId === "all"
-                ? t("results.teamTrend")
-                : t("results.athleteTrend", {
+                ? t("results.teamActivity")
+                : t("results.athleteActivity", {
                     name:
                       athleteById.get(athleteId)?.name ||
                       t("fields.athlete"),
                   })}
             </h2>
           </div>
-          <span className="results-chart-unit">
-            {metric === "position"
-              ? t("results.positionMetric")
-              : metric === "points"
-                ? t("results.pointsMetric")
-                : t("results.timeMetric")}
-          </span>
         </div>
+        <p className="results-chart-description">
+          {t("results.chartExplanation")}
+        </p>
         <ResultsTrendChart
-          rows={chartRows}
-          metric={metric}
+          rows={filteredRows}
           language={language}
           t={t}
         />
@@ -648,32 +712,24 @@ export default function ResultsPage() {
                   <th>{t("fields.discipline")}</th>
                   <th>{t("results.competitions")}</th>
                   <th>{t("results.totalResults")}</th>
-                  <th>{t("results.points")}</th>
+                  <th>{t("results.athletes")}</th>
+                  <th>{t("results.classifiedResults")}</th>
                   <th>{t("results.wins")}</th>
                   <th>{t("results.podiums")}</th>
-                  <th>{t("results.averagePosition")}</th>
-                  <th>{t("results.bestTime")}</th>
+                  <th>{t("results.dnfCount")}</th>
                 </tr>
               </thead>
               <tbody>
                 {disciplineSummaries.map((summary) => (
-                  <tr key={summary.name}>
+                  <tr key={summary.id}>
                     <th scope="row">{summary.name}</th>
                     <td>{summary.competitions.size}</td>
                     <td>{summary.results}</td>
-                    <td>{numberFormat.format(summary.points)}</td>
+                    <td>{summary.athletes.size}</td>
+                    <td>{summary.classified}</td>
                     <td>{summary.wins}</td>
                     <td>{summary.podiums}</td>
-                    <td>
-                      {summary.averagePosition === null
-                        ? "—"
-                        : numberFormat.format(summary.averagePosition)}
-                    </td>
-                    <td>
-                      {summary.bestTime === null
-                        ? "—"
-                        : formatDuration(summary.bestTime, language)}
-                    </td>
+                    <td>{summary.dnfs}</td>
                   </tr>
                 ))}
               </tbody>
@@ -688,7 +744,7 @@ export default function ResultsPage() {
         <div className="results-section-heading">
           <div>
             <span className="eyebrow">{t("results.history")}</span>
-            <h2>{t("results.latestResults", { count: latestResults.length })}</h2>
+            <h2>{t("results.latestResults", { count: filteredRows.length })}</h2>
           </div>
         </div>
         {latestResults.length ? (
@@ -703,13 +759,29 @@ export default function ResultsPage() {
                   <th>{t("fields.position")}</th>
                   <th>{t("fields.finishTime")}</th>
                   <th>{t("fields.points")}</th>
-                  <th>{t("fields.dnf")}</th>
+                  <th>{t("results.status")}</th>
                 </tr>
               </thead>
               <tbody>
                 {latestResults.map((row, index) => (
                   <tr key={row.id || `${row.competitionId}-${row.athleteId}-${index}`}>
-                    <th scope="row">{row.athleteName}</th>
+                    <th scope="row">
+                      <button
+                        type="button"
+                        className="results-detail-trigger"
+                        aria-label={t("results.openDetails", {
+                          name: row.athleteName,
+                        })}
+                        onClick={() => setSelectedResult(row)}
+                      >
+                        {row.athleteName}
+                      </button>
+                      {row.description && (
+                        <small className="results-row-description">
+                          {row.description}
+                        </small>
+                      )}
+                    </th>
                     <td>{row.competitionName}</td>
                     <td>{row.disciplineName}</td>
                     <td>
@@ -721,7 +793,11 @@ export default function ResultsPage() {
                           )
                         : "—"}
                     </td>
-                    <td>{row.position ?? "—"}</td>
+                    <td>
+                      {resultPosition(row) === null
+                        ? "—"
+                        : resultPosition(row)}
+                    </td>
                     <td>
                       {parseDurationSeconds(row.finishTime) === null
                         ? "—"
@@ -740,19 +816,162 @@ export default function ResultsPage() {
                         <span className="results-dnf-badge">
                           {t("fields.dnf")}
                         </span>
+                      ) : resultPosition(row) !== null ? (
+                        t("results.classifiedStatus")
                       ) : (
-                        t("results.finishedStatus")
+                        t("results.unclassifiedStatus")
                       )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {latestResults.length < filteredRows.length && (
+              <button
+                type="button"
+                className="secondary-button results-show-more"
+                onClick={() =>
+                  setVisibleLimit((current) =>
+                    Math.min(current + 12, filteredRows.length),
+                  )
+                }
+              >
+                {t("results.showMore", {
+                  count: filteredRows.length - latestResults.length,
+                })}
+              </button>
+            )}
           </div>
         ) : (
           <div className="results-chart-empty">{t("results.noResults")}</div>
         )}
       </section>
+      {selectedResult && (
+        <div
+          className="modal-backdrop results-detail-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedResult(null);
+          }}
+        >
+          <section
+            className="modal results-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="results-detail-title"
+          >
+            <button
+              type="button"
+              className="modal-close"
+              onClick={() => setSelectedResult(null)}
+              aria-label={t("common.cancel")}
+            >
+              ×
+            </button>
+            <span className="eyebrow">{t("results.resultDetails")}</span>
+            <h2 id="results-detail-title">{selectedResult.competitionName}</h2>
+            <p className="results-detail-athlete">
+              {resultAthlete?.name ||
+                selectedResult.athleteName ||
+                t("fields.athlete")}
+            </p>
+            {groupsError && <Alert message={groupsError} />}
+            <div className="results-detail-grid">
+              <article className="results-detail-card results-detail-description">
+                <span>{t("results.descriptionLabel")}</span>
+                <p>
+                  {selectedResult.description || t("results.noDescription")}
+                </p>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("fields.competitionDate")}</span>
+                <strong>
+                  {resultDate
+                    ? new Intl.DateTimeFormat(language, {
+                        dateStyle: "medium",
+                      }).format(
+                        new Date(`${String(resultDate).slice(0, 10)}T12:00:00`),
+                      )
+                    : "—"}
+                </strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("settings.location")}</span>
+                <strong>{selectedResult.competitionLocation || "—"}</strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("fields.discipline")}</span>
+                <strong>{selectedResult.disciplineName}</strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("groups.title")}</span>
+                <strong>
+                  {groupsError
+                    ? "—"
+                    : resultGroups.length
+                      ? resultGroups
+                          .map((group) => group.name)
+                          .filter(Boolean)
+                          .join(", ") || t("results.noGroup")
+                      : t("results.noGroup")}
+                </strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("fields.position")}</span>
+                <strong>
+                  {resultPosition(selectedResult) === null
+                    ? "—"
+                    : resultPosition(selectedResult)}
+                </strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("fields.finishTime")}</span>
+                <strong>
+                  {parseDurationSeconds(selectedResult.finishTime) === null
+                    ? "—"
+                    : formatDuration(
+                        parseDurationSeconds(selectedResult.finishTime),
+                        language,
+                      )}
+                </strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("fields.points")}</span>
+                <strong>
+                  {selectedResult.points == null
+                    ? "—"
+                    : numberFormat.format(Number(selectedResult.points))}
+                </strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("results.status")}</span>
+                <strong>
+                  {selectedResult.dnf
+                    ? t("fields.dnf")
+                    : resultPosition(selectedResult) !== null
+                      ? t("results.classifiedStatus")
+                      : t("results.unclassifiedStatus")}
+                </strong>
+              </article>
+              <article className="results-detail-card">
+                <span>{t("results.recordedAt")}</span>
+                <strong>
+                  {resultCreatedAt && !Number.isNaN(resultCreatedAt.getTime())
+                    ? new Intl.DateTimeFormat(language, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(resultCreatedAt)
+                    : "—"}
+                </strong>
+              </article>
+            </div>
+            {resultCompetition?.description && (
+              <p className="results-detail-competition-description">
+                {resultCompetition.description}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }
