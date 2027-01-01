@@ -406,23 +406,18 @@ button {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 42px 42px 46px;
+  padding: 18px 42px 46px;
 }
 .page-heading {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 29px;
+  margin-bottom: 13px;
 }
 .page-heading h1 {
-  margin: 9px 0 7px;
-  font: 800 31px Manrope;
-  letter-spacing: -1.3px;
-}
-.page-heading p {
   margin: 0;
-  color: var(--muted);
-  font-size: 13px;
+  font: 800 26px Manrope;
+  letter-spacing: -0.8px;
 }
 .primary-button {
   display: flex;
@@ -1397,7 +1392,7 @@ footer a {
     width: 28px;
   }
   .page {
-    padding: 28px 16px;
+    padding: 17px 16px 28px;
   }
   .page-heading {
     display: block;
@@ -2670,18 +2665,6 @@ footer a {
 
 .competitions-page {
   padding-top: 18px;
-}
-.competitions-page .page-heading {
-  align-items: center;
-  margin-bottom: 13px;
-}
-.competitions-page .page-heading .eyebrow {
-  display: none;
-}
-.competitions-page .page-heading h1 {
-  margin: 0;
-  font-size: 26px;
-  letter-spacing: -0.8px;
 }
 .competition-search-panel {
   padding: 12px;

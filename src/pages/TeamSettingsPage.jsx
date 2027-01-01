@@ -21,7 +21,10 @@ export default function TeamSettingsPage() {
   const [saved, setSaved] = useState(false);
   const [pictureBusy, setPictureBusy] = useState(false);
   const { t } = useLanguage();
-  const { updateManager: updateAuthManager } = useAuth();
+  const {
+    updateManager: updateAuthManager,
+    updateTeam: updateAuthTeam,
+  } = useAuth();
   useEffect(() => {
     Promise.all([api.team(), api.manager(), api.list("addresses")])
       .then(([currentTeam, currentManager, currentAddresses]) => {
@@ -106,7 +109,9 @@ export default function TeamSettingsPage() {
           addressId,
         }),
       ]);
-      if (updatedTeam) setTeam(updatedTeam);
+      const savedTeam = updatedTeam || team;
+      setTeam(savedTeam);
+      updateAuthTeam(savedTeam);
       if (updatedManager) {
         setManager(updatedManager);
         updateAuthManager(updatedManager);
@@ -123,9 +128,7 @@ export default function TeamSettingsPage() {
   return (
     <div className="page">
       <PageHeader
-        eyebrow={t("settings.eyebrow")}
         title={t("settings.title")}
-        description={t("settings.description")}
       />
       <form className="content-card settings-card" onSubmit={save}>
         <h3 className="settings-section-title">{t("settings.team")}</h3>

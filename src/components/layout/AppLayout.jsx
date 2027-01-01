@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import Icon from "../ui/Icon";
 import LanguageSelector from "../ui/LanguageSelector";
 import ThemeToggle from "../ui/ThemeToggle";
+import Alert from "../ui/Alert";
 import { useLanguage } from "../../context/LanguageContext";
 import SiteFooter from "./SiteFooter";
 
@@ -21,13 +22,12 @@ const links = [
 ];
 
 export default function AppLayout() {
-  const { manager, signOut } = useAuth();
+  const { manager, team, teamError, signOut } = useAuth();
   const { t } = useLanguage();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
-  const team = manager?.team;
   const pageLabel =
     pathname === "/settings"
       ? "nav.settings"
@@ -69,7 +69,7 @@ export default function AppLayout() {
         id="app-navigation"
         className={`sidebar${menuOpen ? " is-open" : ""}`}
         aria-label={t("nav.teamManagement")}
-      >f
+      >
         <NavLink
           to="/dashboard"
           className="brand"
@@ -125,7 +125,7 @@ export default function AppLayout() {
             </button>
             <div className="topbar-context">
               <strong>{t(pageLabel)}</strong>
-              <span>{team?.name || t("nav.team")}</span>
+              {team?.name && <span>{team.name}</span>}
             </div>
           </div>
           <div className="topbar-actions">
@@ -179,6 +179,9 @@ export default function AppLayout() {
             </div>
           </div>
         </header>
+        {teamError && (
+          <Alert message={t("resource.backendError", { status: "" })} />
+        )}
         <Outlet />
         <SiteFooter />
       </main>
